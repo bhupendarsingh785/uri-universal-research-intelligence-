@@ -14,6 +14,7 @@ Store traceable research-source records without conflating metadata discovery wi
 - Normalize scheme/host/default port and remove URL fragments. Preserve path and query because they may identify different resources.
 - Enforce unique normalized URLs with an atomic insert. A duplicate returns the original record and does not overwrite its provenance.
 - Search title, publisher, author, and source URL using parameterized SQL, optional acquisition-status filtering, escaped wildcard input, stable ordering, and bounded pagination.
+- Calculate a transparent five-field provenance metadata completeness score and list missing fields. This is explicitly not a source-credibility or scientific-truth score.
 - Persist records in SQLite with parameterized SQL and a transaction boundary.
 
 ## Public API

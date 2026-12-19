@@ -1,29 +1,25 @@
 # Requirement Traceability — baseline
 
-This table maps the first implemented vertical slice to the current master requirements. Status is deliberately conservative: code has been committed, but the test suite has not yet been observed passing in CI.
+This table maps the implemented vertical slices to the current master requirements. CI verification is recorded against the latest successful workflow evidence available for the corresponding branch; a passing suite does not establish that unimplemented capabilities are complete.
 
 | Requirement area | Current implementation | Tests | Status |
 |---|---|---|---|
-| Research provenance | EvidenceRecord fields: source URL, title, publisher, author, publication date, retrieval time, license label, acquisition status, metadata | Read-back and metadata preservation | Implemented; CI pending |
-| Metadata vs full text distinction | EvidenceStatus enum and validation rules | Full-text requires content; metadata-only rejects content | Implemented; CI pending |
-| Duplicate prevention | Conservative normalized URL uniqueness; first record is preserved | Duplicate does not overwrite original | Implemented; CI pending |
-| Durable local storage | SQLiteEvidenceStore with parameterized SQL and transactions | File-backed and in-memory persistence tests | Implemented; CI pending |
-| Input validation | HTTP(S) URL, credentials rejection, title and timezone validation | Invalid URL, credentials, timestamp and content tests | Implemented; CI pending |
-| Repeatable verification | GitHub Actions matrix for Python 3.11, 3.12, 3.13 | pytest suite | Configured; run not yet observed |
+| Research provenance | EvidenceRecord fields: source URL, title, publisher, author, publication date, retrieval time, license label, acquisition status, metadata | Read-back and metadata preservation | Implemented; latest full CI matrix passed |
+| Metadata vs full text distinction | EvidenceStatus enum and validation rules | Full-text requires content; metadata-only rejects content | Implemented; latest full CI matrix passed |
+| Duplicate prevention | Conservative normalized URL uniqueness; first record is preserved | Duplicate does not overwrite original | Implemented; latest full CI matrix passed |
+| Durable local storage | SQLiteEvidenceStore with parameterized SQL and transactions | File-backed and in-memory persistence tests | Implemented; latest full CI matrix passed |
+| Input validation | HTTP(S) URL, credentials rejection, title and timezone validation | Invalid URL, credentials, timestamp and content tests | Implemented; latest full CI matrix passed |
+| Repeatable verification | GitHub Actions matrix for Python 3.11, 3.12, 3.13 | pytest suite | Configured; successful matrix observed |
 | No false completion claims | README and module documentation state explicit non-goals and limitations | Review requirement | Ongoing project rule |
 
 ## Not implemented by this slice
 
 Web crawling/connectors, robots and license policy enforcement, full dataset downloads, semantic deduplication, source reliability scoring, search UI, model training, agent orchestration, autonomous execution, authentication/authorization, distributed storage, backup/retention controls, security scanning, and deployment remain open work. No ASTRA or Toonistaan-specific requirements are imported.
 
-
-| EVD-SEARCH | Evidence metadata search | Research Evidence Registry contract | `SQLiteEvidenceStore.search`, `EvidenceRegistry.search` | Search, status filter, pagination, wildcard tests | Implemented; CI pending | Commits after baseline; latest Actions run pending |
-| EVD-QUALITY | Provenance metadata completeness | Research Evidence Registry contract | `uri_core.quality.assess_completeness` | Missing-field and complete-record tests | Implemented; CI pending | Commits after baseline; latest Actions run pending |
-| EVD-DEDUP-RACE | Concurrent-safe URL duplicate handling | SQLite evidence store | Atomic `INSERT OR IGNORE` and original-row lookup | Duplicate regression test; concurrent stress test still open | Implemented; CI pending | Latest Actions run pending |
-
-| REQ-RESEARCH-CREATE-001..008 | People-friendly multi-domain research, learning, evidence synthesis, and creation | Master Requirements §3.1 | Planned: research planner/connectors, evidence synthesis, learning artifacts, creation workbench, validators | Acceptance criteria 1–8 recorded; implementation/integration tests not yet present for this full capability | **In progress — requirements confirmed and documented; not implemented or verified** | Master requirements commit `37091a4c28f0c3a49353a34f7680125943300460` |
-
-| REQ-ACQ-001 | Bounded allow-listed research text transport | Master Requirements §3.1 and research provenance rules | `uri_core.acquisition.SourcePolicy`, `TextSourceFetcher` | Fake-transport tests for host policy, HTTPS, credentials, redirects, byte cap, content type, rate limits, timeout, decoding boundary | Implemented; CI verification pending | Commits `3e3723ccfc115a1a411b4371379c8124ee4c39c8` and `495a51b68ba3eb80cb57e5f39eb43ab48f1821a1` |
-
-
-| REQ-RESEARCH-CREATE-002 | Multi-topic/multi-source coordination with bounded concurrency and failure isolation | Master Requirements §3.1 | `uri_core.research.MultiTopicResearchRunner` | `tests/test_research.py`: multi-topic order, shared-source deduplication, isolated failure, invalid plans, worker bounds | Implemented; latest CI verification pending | Commit adds `research.py`, `test_research.py`, and `MULTI_TOPIC_RESEARCH.md`; not a complete Research Engine |
+| EVD-SEARCH | Evidence metadata search | Research Evidence Registry contract | `SQLiteEvidenceStore.search`, `EvidenceRegistry.search` | Search, status filter, pagination, wildcard tests | Implemented; latest full CI matrix passed |
+| EVD-QUALITY | Provenance metadata completeness | Research Evidence Registry contract | `uri_core.quality.assess_completeness` | Missing-field and complete-record tests | Implemented; latest full CI matrix passed |
+| EVD-DEDUP-RACE | Concurrent-safe URL duplicate handling | SQLite evidence store | Atomic `INSERT OR IGNORE` and original-row lookup | Duplicate regression test; concurrent stress test still open | Implemented; concurrent stress coverage remains open |
+| REQ-RESEARCH-CREATE-001..008 | People-friendly multi-domain research, learning, evidence synthesis, and creation | Master Requirements §3.1 | Planned: research planner/connectors, evidence synthesis, learning artifacts, creation workbench, validators | Acceptance criteria 1–8 recorded; implementation/integration tests not yet present for this full capability | **In progress — requirements confirmed and documented; not implemented or verified** |
+| REQ-ACQ-001 | Bounded allow-listed research text transport | Master Requirements §3.1 and research provenance rules | `uri_core.acquisition.SourcePolicy`, `TextSourceFetcher` | Fake-transport tests for host policy, HTTPS, credentials, redirects, byte cap, content type, rate limits, timeout, decoding boundary | Implemented; latest full CI matrix passed |
+| REQ-RESEARCH-CREATE-002 | Multi-topic/multi-source coordination with bounded concurrency and failure isolation | Master Requirements §3.1 | `uri_core.research.MultiTopicResearchRunner` | `tests/test_research.py`: multi-topic order, shared-source deduplication, isolated failure, invalid plans, worker bounds | Implemented; latest full CI matrix passed; not a complete Research Engine |
+| SELF-IMPROVE-PR | Automatically propose self-improvements after successful verification | Master Requirements §§2, 6–8; `docs/SELF_IMPROVEMENT_POLICY.md` | `.github/workflows/self-improvement-pr.yml` | Full test suite, compileall, whitespace check across Python 3.11, 3.12, 3.13; PR job gated on all matrix jobs | Latest run 50526799977: all three matrix jobs and PR-creation job passed. Least-privilege hardening is proposed on `uri/harden-self-improvement-workflow`; pending CI verification |

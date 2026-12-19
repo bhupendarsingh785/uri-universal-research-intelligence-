@@ -12,7 +12,8 @@ Store traceable research-source records without conflating metadata discovery wi
 - Distinguish `metadata_only`, `full_text`, and `structured_data`.
 - Require content for `full_text`; do not silently attach content to metadata-only records.
 - Normalize scheme/host/default port and remove URL fragments. Preserve path and query because they may identify different resources.
-- Enforce unique normalized URLs. A duplicate returns the original record and does not overwrite its provenance.
+- Enforce unique normalized URLs with an atomic insert. A duplicate returns the original record and does not overwrite its provenance.
+- Search title, publisher, author, and source URL using parameterized SQL, optional acquisition-status filtering, escaped wildcard input, stable ordering, and bounded pagination.
 - Persist records in SQLite with parameterized SQL and a transaction boundary.
 
 ## Public API
@@ -30,7 +31,7 @@ record = EvidenceRecord(
 result = registry.ingest(record)
 ```
 
-The result contains `record_id` and `inserted`. Use `get(record_id)` to read the stored record and `count()` for the record count.
+The result contains `record_id` and `inserted`. Use `get(record_id)` to read the stored record, `count()` for the record count, and `search(query, status, limit, offset)` for bounded metadata search. Search covers title, publisher, author, and source URL; wildcard characters in user input are escaped. Results are ordered newest retrieval first. Page size is restricted to 1–100 and offsets cannot be negative.
 
 ## Explicit non-goals in this slice
 

@@ -1,0 +1,17 @@
+# Requirement Traceability — baseline
+
+This table maps the first implemented vertical slice to the current master requirements. Status is deliberately conservative: code has been committed, but the test suite has not yet been observed passing in CI.
+
+| Requirement area | Current implementation | Tests | Status |
+|---|---|---|---|
+| Research provenance | EvidenceRecord fields: source URL, title, publisher, author, publication date, retrieval time, license label, acquisition status, metadata | Read-back and metadata preservation | Implemented; CI pending |
+| Metadata vs full text distinction | EvidenceStatus enum and validation rules | Full-text requires content; metadata-only rejects content | Implemented; CI pending |
+| Duplicate prevention | Conservative normalized URL uniqueness; first record is preserved | Duplicate does not overwrite original | Implemented; CI pending |
+| Durable local storage | SQLiteEvidenceStore with parameterized SQL and transactions | File-backed and in-memory persistence tests | Implemented; CI pending |
+| Input validation | HTTP(S) URL, credentials rejection, title and timezone validation | Invalid URL, credentials, timestamp and content tests | Implemented; CI pending |
+| Repeatable verification | GitHub Actions matrix for Python 3.11, 3.12, 3.13 | pytest suite | Configured; run not yet observed |
+| No false completion claims | README and module documentation state explicit non-goals and limitations | Review requirement | Ongoing project rule |
+
+## Not implemented by this slice
+
+Web crawling/connectors, robots and license policy enforcement, full dataset downloads, semantic deduplication, source reliability scoring, search UI, model training, agent orchestration, autonomous execution, authentication/authorization, distributed storage, backup/retention controls, security scanning, and deployment remain open work. No ASTRA or Toonistaan-specific requirements are imported.

@@ -37,9 +37,16 @@ class SourcePolicy:
     user_agent: str = "URI-Research/0.1 (+source-respectful; contact: operator)"
 
     def __post_init__(self) -> None:
-        if not self.allowed_hosts:
+        allowed = frozenset(
+            host.strip().lower().rstrip(".") for host in self.allowed_hosts if host.strip()
+        )
+        reviewed = frozenset(
+            host.strip().lower().rstrip(".")
+            for host in self.terms_reviewed_hosts if host.strip()
+        )
+        if not allowed:
             raise ValueError("allowed_hosts must not be empty")
-        if not self.terms_reviewed_hosts.issubset(self.allowed_hosts):
+        if not reviewed.issubset(allowed):
             raise ValueError("terms_reviewed_hosts must be a subset of allowed_hosts")
         if self.max_bytes < 1:
             raise ValueError("max_bytes must be positive")
@@ -47,14 +54,8 @@ class SourcePolicy:
             raise ValueError("timeout_seconds must be greater than 0 and at most 60")
         if not self.user_agent.strip():
             raise ValueError("user_agent must not be empty")
-        object.__setattr__(
-            self, "allowed_hosts",
-            frozenset(host.strip().lower().rstrip(".") for host in self.allowed_hosts),
-        )
-        object.__setattr__(
-            self, "terms_reviewed_hosts",
-            frozenset(host.strip().lower().rstrip(".") for host in self.terms_reviewed_hosts),
-        )
+        object.__setattr__(self, "allowed_hosts", allowed)
+        object.__setattr__(self, "terms_reviewed_hosts", reviewed)
 
 
 @dataclass(frozen=True, slots=True)

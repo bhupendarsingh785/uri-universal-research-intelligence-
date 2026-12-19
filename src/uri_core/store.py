@@ -63,14 +63,8 @@ class SQLiteEvidenceStore:
         """Return (record_id, inserted); duplicates never overwrite earlier evidence."""
         metadata = json.dumps(record.metadata, sort_keys=True, separators=(",", ":"))
         with self._connect() as db:
-            existing = db.execute(
-                "SELECT id FROM evidence_records WHERE normalized_url = ?",
-                (record.normalized_url,),
-            ).fetchone()
-            if existing:
-                return int(existing["id"]), False
             cursor = db.execute(
-                """INSERT INTO evidence_records (
+                """INSERT OR IGNORE INTO evidence_records (
                     normalized_url, source_url, title, publisher, author,
                     published_at, retrieved_at, license_name, status, content, metadata_json
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -88,7 +82,59 @@ class SQLiteEvidenceStore:
                     metadata,
                 ),
             )
-            return int(cursor.lastrowid), True
+            if cursor.rowcount == 1:
+                return int(cursor.lastrowid), True
+            existing = db.execute(
+                "SELECT id FROM evidence_records WHERE normalized_url = ?",
+                (record.normalized_url,),
+            ).fetchone()
+            if existing is None:
+                raise RuntimeError("duplicate insert was ignored but original record was not found")
+            return int(existing["id"]), False
+
+    def search(
+        self,
+        query: str = "",
+        status: str | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Search indexed metadata with bounded pagination and optional status filter."""
+        if not isinstance(query, str):
+            raise TypeError("query must be a string")
+        if not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100")
+        if offset < 0:
+            raise ValueError("offset must be non-negative")
+        allowed_statuses = {"metadata_only", "full_text", "structured_data"}
+        if status is not None and status not in allowed_statuses:
+            raise ValueError("unsupported evidence status")
+        sql = "SELECT * FROM evidence_records"
+        clauses: list[str] = []
+        params: list[Any] = []
+        if query.strip():
+            escaped = query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pattern = f"%{escaped}%"
+            clauses.append(
+                "(title LIKE ? ESCAPE '\\\\' OR publisher LIKE ? ESCAPE '\\\\' "
+                "OR author LIKE ? ESCAPE '\\\\' OR source_url LIKE ? ESCAPE '\\\\')"
+            )
+            params.extend([pattern] * 4)
+        if status is not None:
+            clauses.append("status = ?")
+            params.append(status)
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY retrieved_at DESC, id DESC LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
+        with self._connect() as db:
+            rows = db.execute(sql, params).fetchall()
+        results = []
+        for row in rows:
+            item = dict(row)
+            item["metadata"] = json.loads(item.pop("metadata_json"))
+            results.append(item)
+        return results
 
     def get(self, record_id: int) -> dict[str, Any] | None:
         with self._connect() as db:

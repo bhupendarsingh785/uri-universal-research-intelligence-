@@ -113,11 +113,11 @@ class SQLiteEvidenceStore:
         clauses: list[str] = []
         params: list[Any] = []
         if query.strip():
-            escaped = query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            escaped = query.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_")
             pattern = f"%{escaped}%"
             clauses.append(
-                "(title LIKE ? ESCAPE '\\\\' OR publisher LIKE ? ESCAPE '\\\\' "
-                "OR author LIKE ? ESCAPE '\\\\' OR source_url LIKE ? ESCAPE '\\\\')"
+                "(title LIKE ? ESCAPE '!' OR publisher LIKE ? ESCAPE '!' "
+                "OR author LIKE ? ESCAPE '!' OR source_url LIKE ? ESCAPE '!')"
             )
             params.extend([pattern] * 4)
         if status is not None:

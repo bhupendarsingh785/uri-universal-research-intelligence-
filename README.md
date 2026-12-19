@@ -32,3 +32,17 @@ A passing test suite is evidence, not proof that a system has zero defects. URI 
 ## Initial status
 
 This README establishes the project charter only. Runtime services, model integrations, research collectors, agents, and user interfaces are not yet implemented. Technology choices must be reconciled with the full agreed requirements before they are locked in.
+
+
+## First implemented slice
+
+The first working code slice is the Research Evidence Registry in src/uri_core/. It validates source records, preserves acquisition status and provenance metadata, stores records in SQLite, and prevents duplicate normalized source URLs from overwriting earlier records.
+
+Install and test locally:
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest
+```
+
+The registry is not a web crawler, dataset downloader, model trainer, or complete URI platform. See docs/RESEARCH_EVIDENCE_REGISTRY.md for scope and limitations. CI is configured for Python 3.11–3.13; a CI run must pass before this slice is marked verified.

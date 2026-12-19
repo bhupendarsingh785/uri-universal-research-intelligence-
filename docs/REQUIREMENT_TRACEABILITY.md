@@ -27,3 +27,5 @@ Web crawling/connectors, robots and license policy enforcement, full dataset dow
 
 
 | REQ-RESEARCH-CREATE-002 | Multi-topic/multi-source coordination with bounded concurrency and failure isolation | Master Requirements §3.1 | `uri_core.research.MultiTopicResearchRunner` | `tests/test_research.py`: multi-topic order, shared-source deduplication, isolated failure, invalid plans, worker bounds | Implemented; latest CI verification pending | Commit adds `research.py`, `test_research.py`, and `MULTI_TOPIC_RESEARCH.md`; not a complete Research Engine |
+
+| REQ-RESEARCH-PLAN-001 | Reviewable research task plan with goal, topics, sub-questions, candidate sources, and bounded concurrency | Master Requirements §3.1 acceptance criterion 1 | `uri_core.research_plan.ResearchPlan`, `ResearchTopic` | `tests/test_research_plan.py`: valid plans, missing fields, duplicate topics/questions, unsafe URLs, invalid worker limits, fresh mapping | Implemented on `uri/research-plan-contract`; pending CI verification; not a full planner or source-approval mechanism |

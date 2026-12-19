@@ -151,3 +151,29 @@ def test_search_escapes_like_wildcards(tmp_path):
     ))
     results = registry.search("100%")
     assert [item["title"] for item in results] == ["100% reliable research"]
+
+
+def test_completeness_score_exposes_missing_provenance_without_claiming_truth():
+    from uri_core import assess_completeness
+
+    assessment = assess_completeness(record())
+    assert assessment.score == 20
+    assert assessment.missing_fields == (
+        "author", "published_at", "license_name", "content"
+    )
+    assert "not scientific validity" in assessment.interpretation
+
+
+def test_complete_full_text_record_has_full_metadata_completeness():
+    from uri_core import assess_completeness
+
+    item = record(
+        status=EvidenceStatus.FULL_TEXT,
+        content="Full text",
+        author="A. Researcher",
+        published_at=NOW,
+        license_name="CC BY 4.0",
+    )
+    assessment = assess_completeness(item)
+    assert assessment.score == 100
+    assert assessment.missing_fields == ()

@@ -70,13 +70,13 @@ jobs:
               --title "URI self-improvement: $BRANCH_NAME" \
               --body "$(cat <<EOF
           ## Automated verification
-          - Branch: `$BRANCH_NAME`
-          - Proposed commit: `$COMMIT_SHA`
+          - Branch: $BRANCH_NAME
+          - Proposed commit: $COMMIT_SHA
           - Python 3.12 installation, compile check, whitespace check, and complete pytest suite passed in the preceding workflow job.
 
           ## Review and safety
           - This workflow opens or updates a PR only after its verification job succeeds.
-          - It never merges the PR, pushes to `main`, deploys, or changes repository permissions.
+          - It never merges the PR, pushes to main, deploys, or changes repository permissions.
           - Security-sensitive, permission, workflow, dependency, data-retention, and externally visible changes require careful human review before merge.
           - The PR is a proposal; passing tests do not prove absence of defects.
           EOF

@@ -21,5 +21,10 @@ class EvidenceRegistry:
     def get(self, record_id: int):
         return self.store.get(record_id)
 
+    def search(
+        self, query: str = "", status: str | None = None, limit: int = 20, offset: int = 0
+    ):
+        return self.store.search(query=query, status=status, limit=limit, offset=offset)
+
     def count(self) -> int:
         return self.store.count()

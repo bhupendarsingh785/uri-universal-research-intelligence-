@@ -3,6 +3,7 @@
 from .models import EvidenceRecord, EvidenceStatus
 from .service import EvidenceRegistry
 from .quality import EvidenceCompleteness, assess_completeness
+from .acquisition import AcquisitionResult, AcquisitionStatus, SourcePolicy, TextSourceFetcher
 
 __all__ = [
     "EvidenceRecord",
@@ -10,4 +11,8 @@ __all__ = [
     "EvidenceRegistry",
     "EvidenceCompleteness",
     "assess_completeness",
+    "AcquisitionResult",
+    "AcquisitionStatus",
+    "SourcePolicy",
+    "TextSourceFetcher",
 ]

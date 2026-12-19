@@ -77,3 +77,10 @@ def test_full_text_record_is_accepted(tmp_path):
         record(status=EvidenceStatus.FULL_TEXT, content="Full source text.")
     )
     assert registry.get(result["record_id"])["content"] == "Full source text."
+
+
+def test_in_memory_database_persists_between_operations():
+    registry = EvidenceRegistry(":memory:")
+    result = registry.ingest(record())
+    assert registry.get(result["record_id"])["title"] == "A research paper"
+    assert registry.count() == 1

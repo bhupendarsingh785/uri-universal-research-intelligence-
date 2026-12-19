@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from pathlib import Path
+from uuid import uuid4
 from typing import Any
 
 from .models import EvidenceRecord
@@ -14,13 +15,20 @@ class SQLiteEvidenceStore:
     """Small, dependency-free store with URL-level deduplication."""
 
     def __init__(self, database: str | Path) -> None:
-        self.database = str(database)
-        if self.database != ":memory:":
+        requested_database = str(database)
+        self._uri = requested_database == ":memory:"
+        self.database = (
+            f"file:uri-evidence-{uuid4().hex}?mode=memory&cache=shared"
+            if self._uri
+            else requested_database
+        )
+        self._anchor = sqlite3.connect(self.database, uri=True) if self._uri else None
+        if not self._uri:
             Path(self.database).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.database, timeout=10)
+        connection = sqlite3.connect(self.database, uri=self._uri, timeout=10)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         return connection

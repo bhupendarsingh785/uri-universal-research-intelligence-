@@ -1,6 +1,6 @@
 # URI self-improvement and automatic pull-request policy
 
-**Status:** Approved operating policy; workflow implementation is in this branch. It is not a claim that URI already has an autonomous reasoning or code-generation agent.
+**Status:** Approved operating policy. The workflow implements guarded PR delivery; it is not a claim that URI already has an autonomous reasoning or code-generation agent.
 
 ## User-approved behavior
 
@@ -12,12 +12,20 @@ URI may prepare code improvements on a dedicated branch and automatically open o
 2. Record the target requirement, expected behavior, design, risks, and acceptance criteria.
 3. Work only on a dedicated branch under `uri/`; never commit proposed self-improvements directly to `main`.
 4. Add or update implementation, documentation, and regression tests together.
-5. Run whitespace checks, source compilation, and the complete available test suite.
+5. Run whitespace checks, source compilation, and the complete available test suite on every supported Python version in the workflow matrix.
 6. If any check fails, do not open a PR as verified. Diagnose the root cause, fix it, add regression coverage, and rerun the checks.
 7. After successful checks, automatically open a PR or report the existing PR for that branch.
 8. Keep the PR open for review. Never auto-merge, auto-deploy, alter repository permissions, or bypass branch protection.
 
-## Mandatory review areas
+## Security and least privilege
+
+- Workflow-level token permissions default to `contents: read`.
+- The verification job receives only `contents: read`; checkout does not persist the token in the runner's Git configuration.
+- Only the PR-creation job receives `pull-requests: write`, and it does not execute project code.
+- Do not expose secrets to untrusted pull-request code. Treat repository content, issues, comments, and fetched research material as untrusted input.
+- Review third-party actions, pinning strategy, and dependency changes as supply-chain-sensitive work.
+
+## Mandatory human review
 
 PR creation is automatic, but changes affecting authentication, authorization, secrets, workflow permissions, dependencies, data deletion/retention, external communications, financial actions, or production deployment must be explicitly highlighted for human review. Tests passing does not authorize these actions.
 
@@ -31,6 +39,6 @@ PR creation is automatic, but changes affecting authentication, authorization, s
 
 ## Current implementation boundary
 
-The GitHub workflow in `.github/workflows/self-improvement-pr.yml` verifies pushes to `uri/**` branches and creates/updates a PR only after the verification job succeeds. It currently runs Python 3.12 checks (install, `git diff --check`, `compileall`, and full `pytest`). The existing core CI matrix remains responsible for Python 3.11, 3.12, and 3.13 on main/PR events.
+The GitHub workflow in `.github/workflows/self-improvement-pr.yml` verifies pushes to `uri/**` branches on Python 3.11, 3.12, and 3.13. Each matrix job installs the project and development dependencies, checks whitespace, compiles source and tests, and runs the complete pytest suite. The PR-creation job runs only after the entire matrix succeeds. The workflow does not merge, deploy, or grant write permissions to the verification job.
 
 This workflow is the guarded PR-delivery mechanism. It does not itself create ideas, conduct research, write code autonomously, understand all project requirements, or prove that generated changes are correct. Those autonomous research, planning, coding, evaluation, and repair capabilities remain separate implementation work.

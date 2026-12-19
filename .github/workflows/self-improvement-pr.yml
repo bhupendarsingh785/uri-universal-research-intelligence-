@@ -5,9 +5,9 @@ on:
     branches:
       - "uri/**"
 
+# Least privilege by default. Only the PR job receives pull-request write access.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: uri-self-improvement-${{ github.ref }}
@@ -18,6 +18,8 @@ jobs:
     name: Verify proposed self-improvement
     if: startsWith(github.ref, 'refs/heads/uri/')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -28,6 +30,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -52,6 +55,9 @@ jobs:
     needs: verify
     if: success() && startsWith(github.ref, 'refs/heads/uri/')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - name: Create pull request after successful verification
         env:
@@ -72,11 +78,11 @@ jobs:
           ## Automated verification
           - Branch: $BRANCH_NAME
           - Proposed commit: $COMMIT_SHA
-          - Python 3.12 installation, compile check, whitespace check, and complete pytest suite passed in the preceding workflow job.
+          - The preceding verification matrix passed installation, whitespace checks, compilation, and the complete pytest suite on Python 3.11, 3.12, and 3.13.
 
           ## Review and safety
-          - This workflow opens or updates a PR only after its verification job succeeds.
-          - It never merges the PR, pushes to main, deploys, or changes repository permissions.
+          - This workflow opens a PR only after every verification matrix job succeeds.
+          - It never merges the PR, pushes to main, deploys, or changes repository settings.
           - Security-sensitive, permission, workflow, dependency, data-retention, and externally visible changes require careful human review before merge.
           - The PR is a proposal; passing tests do not prove absence of defects.
           EOF

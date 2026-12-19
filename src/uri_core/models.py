@@ -32,6 +32,8 @@ class EvidenceRecord:
         parsed = urlsplit(self.source_url.strip())
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             raise ValueError("source_url must be an absolute HTTP(S) URL")
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError("source_url must not contain embedded credentials")
         if not self.title.strip():
             raise ValueError("title must not be empty")
         if self.retrieved_at.tzinfo is None or self.retrieved_at.utcoffset() is None:

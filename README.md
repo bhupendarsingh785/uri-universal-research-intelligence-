@@ -46,3 +46,8 @@ python -m pytest
 ```
 
 The registry is not a web crawler, dataset downloader, model trainer, or complete URI platform. See docs/RESEARCH_EVIDENCE_REGISTRY.md for scope and limitations. CI is configured for Python 3.11–3.13; a CI run must pass before this slice is marked verified.
+
+
+## Guarded self-improvement
+
+URI's approved self-improvement delivery policy is documented in `docs/SELF_IMPROVEMENT_POLICY.md`. Proposed changes are made on `uri/**` branches. The dedicated GitHub Actions workflow runs the full test suite on Python 3.11, 3.12, and 3.13, plus compilation and whitespace checks; only a successful verification opens or updates a pull request. It never merges to `main` or deploys. This automation handles safe PR delivery; autonomous research, planning, code generation, and repair remain capabilities to be implemented and evaluated.

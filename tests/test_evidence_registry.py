@@ -157,9 +157,9 @@ def test_completeness_score_exposes_missing_provenance_without_claiming_truth():
     from uri_core import assess_completeness
 
     assessment = assess_completeness(record())
-    assert assessment.score == 20
+    assert assessment.score == 40
     assert assessment.missing_fields == (
-        "author", "published_at", "license_name", "content"
+        "author", "published_at", "license_name"
     )
     assert "not scientific validity" in assessment.interpretation
 

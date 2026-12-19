@@ -84,3 +84,70 @@ def test_in_memory_database_persists_between_operations():
     result = registry.ingest(record())
     assert registry.get(result["record_id"])["title"] == "A research paper"
     assert registry.count() == 1
+
+
+def test_search_matches_metadata_and_returns_newest_first(tmp_path):
+    registry = EvidenceRegistry(tmp_path / "uri.sqlite3")
+    registry.ingest(record(title="Older quantum paper"))
+    registry.ingest(record(
+        source_url="https://example.org/new",
+        title="New quantum computing paper",
+        retrieved_at=NOW.replace(hour=1),
+        publisher="Science Lab",
+    ))
+    results = registry.search("quantum")
+    assert [item["title"] for item in results] == [
+        "New quantum computing paper",
+        "Older quantum paper",
+    ]
+
+
+def test_search_filters_by_acquisition_status(tmp_path):
+    registry = EvidenceRegistry(tmp_path / "uri.sqlite3")
+    registry.ingest(record())
+    registry.ingest(record(
+        source_url="https://example.org/full",
+        status=EvidenceStatus.FULL_TEXT,
+        content="Full source text",
+    ))
+    results = registry.search(status="full_text")
+    assert len(results) == 1
+    assert results[0]["content"] == "Full source text"
+
+
+def test_search_pagination_is_bounded_and_stable(tmp_path):
+    registry = EvidenceRegistry(tmp_path / "uri.sqlite3")
+    for index in range(3):
+        registry.ingest(record(
+            source_url=f"https://example.org/{index}",
+            title=f"Paper {index}",
+        ))
+    first = registry.search(limit=2)
+    second = registry.search(limit=2, offset=2)
+    assert len(first) == 2
+    assert len(second) == 1
+    assert first[0]["id"] != second[0]["id"]
+
+
+@pytest.mark.parametrize("limit", [0, -1, 101])
+def test_search_rejects_invalid_page_size(tmp_path, limit):
+    registry = EvidenceRegistry(tmp_path / "uri.sqlite3")
+    with pytest.raises(ValueError, match="limit"):
+        registry.search(limit=limit)
+
+
+def test_search_rejects_negative_offset(tmp_path):
+    registry = EvidenceRegistry(tmp_path / "uri.sqlite3")
+    with pytest.raises(ValueError, match="offset"):
+        registry.search(offset=-1)
+
+
+def test_search_escapes_like_wildcards(tmp_path):
+    registry = EvidenceRegistry(tmp_path / "uri.sqlite3")
+    registry.ingest(record(title="100% reliable research"))
+    registry.ingest(record(
+        source_url="https://example.org/other",
+        title="100x reliable research",
+    ))
+    results = registry.search("100%")
+    assert [item["title"] for item in results] == ["100% reliable research"]

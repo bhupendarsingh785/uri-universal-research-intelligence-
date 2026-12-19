@@ -29,6 +29,31 @@ Build URI (Universal Research Intelligence) as a modular research-and-engineerin
 - Track actual bytes and usable records collected. Large data-volume goals previously discussed are aspirations, not achieved capacity or permission to bypass source restrictions.
 - Do not equate collecting data with training a model. Any training/fine-tuning pipeline needs a separate dataset, rights, quality, compute, evaluation, and safety plan.
 
+
+## 3.1 Confirmed requirement — people-friendly, multi-domain research and creation
+
+**User-confirmed product requirement (2026-12-20):** URI must help people learn, research, and create useful new things—not merely collect or summarize information. It must support the user and other people with different goals, skill levels, and workflows.
+
+- **REQ-RESEARCH-CREATE-001 — Friendly research experience:** Provide clear, approachable workflows that let beginners and advanced users ask questions, define goals, explore unfamiliar subjects, and understand results. Explain technical terms and offer progressively deeper detail without hiding uncertainty.
+- **REQ-RESEARCH-CREATE-002 — Multi-domain and multi-technology research:** Research any technology or knowledge domain within configured lawful and technically supported sources. Support multiple topics and multiple independent sources in one coordinated research task, including parallel collection where source limits, rate limits, and available resources permit.
+- **REQ-RESEARCH-CREATE-003 — Evidence synthesis:** Compare and connect findings across sources and disciplines; preserve citations, provenance, dates, licensing/terms, contradictions, confidence, and missing evidence. Clearly separate sourced facts, calculations, hypotheses, and model-generated suggestions.
+- **REQ-RESEARCH-CREATE-004 — Learning and knowledge building:** Turn research into understandable learning paths, explanations, glossaries, structured notes, concept maps, and reusable knowledge collections. Track what is known, uncertain, disputed, or not yet researched. Do not claim that reading or indexing data has trained a model.
+- **REQ-RESEARCH-CREATE-005 — Creation tools:** Help users create new outputs from their own goals and evidence, such as original programming languages or domain-specific languages, syntax and grammars, software, tools, workflows, experiments, technical designs, documentation, educational material, and research proposals. Generated work must be inspectable, editable, testable, and accompanied by assumptions, source references, limitations, and validation steps appropriate to the output.
+- **REQ-RESEARCH-CREATE-006 — End-to-end creation verification:** For generated code, language tooling, or other executable artifacts, provide complete specifications, implementation, tests, examples, error handling, and reproducible verification before calling the result complete. Do not label a sketch, scaffold, prototype, or untested output as finished.
+- **REQ-RESEARCH-CREATE-007 — User control and safety:** Users control goals, saved knowledge, data sources, and whether generated work is executed or shared. Respect source terms, licenses, privacy, security boundaries, budgets, and approval requirements. Treat retrieved content as untrusted input.
+- **REQ-RESEARCH-CREATE-008 — Extensible capability:** Design domain connectors, research methods, creation tools, and model providers as replaceable, documented components with explicit contracts and tests. Do not claim support for every technology until the relevant connector or capability has been implemented and verified.
+
+### Acceptance criteria for REQ-RESEARCH-CREATE
+
+1. A user can start a research task in plain language, specify several topics/domains, and receive a task plan showing sources, sub-questions, limits, and expected outputs.
+2. The system can collect from more than one configured source, record successes and failures separately, deduplicate safely, and retain provenance for every accepted item.
+3. A synthesis result links claims to evidence and explicitly reports conflicts, uncertainty, stale or missing data, and source restrictions.
+4. A user can turn a research collection into at least one structured learning artifact and one editable creation artifact; each has a defined output contract and its own tests or validation checklist.
+5. The system can generate a new language/tool specification and a small working implementation as a future acceptance scenario; completion requires parser/validator tests, examples, negative cases, and reproducible execution—not just generated text.
+6. Permission-denied, rate-limited, unavailable, malformed, and unsafe source/output cases fail safely and remain visible in the task report.
+7. User-facing documentation explains how to start, inspect, edit, export, and verify research and creation work.
+8. CI and integration evidence is attached to each delivered capability. Every acceptance criterion remains In progress until evidence is recorded.
+
 ## 4. Knowledge, memory, and continuity
 
 - Store durable project facts, approved decisions, requirements, task state, and provenance.

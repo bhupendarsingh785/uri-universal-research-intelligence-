@@ -15,3 +15,8 @@ This table maps the first implemented vertical slice to the current master requi
 ## Not implemented by this slice
 
 Web crawling/connectors, robots and license policy enforcement, full dataset downloads, semantic deduplication, source reliability scoring, search UI, model training, agent orchestration, autonomous execution, authentication/authorization, distributed storage, backup/retention controls, security scanning, and deployment remain open work. No ASTRA or Toonistaan-specific requirements are imported.
+
+
+| EVD-SEARCH | Evidence metadata search | Research Evidence Registry contract | `SQLiteEvidenceStore.search`, `EvidenceRegistry.search` | Search, status filter, pagination, wildcard tests | Implemented; CI pending | Commits after baseline; latest Actions run pending |
+| EVD-QUALITY | Provenance metadata completeness | Research Evidence Registry contract | `uri_core.quality.assess_completeness` | Missing-field and complete-record tests | Implemented; CI pending | Commits after baseline; latest Actions run pending |
+| EVD-DEDUP-RACE | Concurrent-safe URL duplicate handling | SQLite evidence store | Atomic `INSERT OR IGNORE` and original-row lookup | Duplicate regression test; concurrent stress test still open | Implemented; CI pending | Latest Actions run pending |

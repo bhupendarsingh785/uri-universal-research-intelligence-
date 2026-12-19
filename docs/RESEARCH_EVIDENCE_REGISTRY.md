@@ -1,0 +1,47 @@
+# Research Evidence Registry — first implemented vertical slice
+
+## Purpose
+
+Store traceable research-source records without conflating metadata discovery with full-text or structured-data acquisition.
+
+## Implemented contract
+
+- Accept absolute HTTP(S) source URLs only; reject embedded credentials.
+- Require a non-empty title and timezone-aware retrieval timestamp.
+- Preserve publisher, author, publication time, license label, metadata, and acquisition status.
+- Distinguish `metadata_only`, `full_text`, and `structured_data`.
+- Require content for `full_text`; do not silently attach content to metadata-only records.
+- Normalize scheme/host/default port and remove URL fragments. Preserve path and query because they may identify different resources.
+- Enforce unique normalized URLs. A duplicate returns the original record and does not overwrite its provenance.
+- Persist records in SQLite with parameterized SQL and a transaction boundary.
+
+## Public API
+
+```python
+from datetime import datetime, timezone
+from uri_core import EvidenceRecord, EvidenceRegistry
+
+registry = EvidenceRegistry("data/uri.sqlite3")
+record = EvidenceRecord(
+    source_url="https://example.org/research/123",
+    title="Example research record",
+    retrieved_at=datetime.now(timezone.utc),
+)
+result = registry.ingest(record)
+```
+
+The result contains `record_id` and `inserted`. Use `get(record_id)` to read the stored record and `count()` for the record count.
+
+## Explicit non-goals in this slice
+
+This module does not crawl websites, bypass access controls, interpret robots directives, download datasets, train models, assess scientific truth, or provide a user-facing search interface. Those capabilities require separately specified connectors, policy enforcement, quality evaluation, and tests.
+
+## Verification
+
+Run `python -m pip install -e ".[dev]"` and `python -m pytest`. CI repeats the suite on Python 3.11, 3.12, and 3.13.
+
+## Known limitations
+
+- URL deduplication is exact after conservative normalization; cross-URL mirrors and semantic duplicates need a later, evidence-preserving deduplication design.
+- SQLite is the initial local persistence adapter, not a final multi-user distributed storage decision.
+- License metadata is recorded as supplied; this module does not determine legal permissions.

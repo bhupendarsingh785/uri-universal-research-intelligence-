@@ -47,3 +47,28 @@ Run `python -m pip install -e ".[dev]"` and `python -m pytest`. CI repeats the s
 - URL deduplication is exact after conservative normalization; cross-URL mirrors and semantic duplicates need a later, evidence-preserving deduplication design.
 - SQLite is the initial local persistence adapter, not a final multi-user distributed storage decision.
 - License metadata is recorded as supplied; this module does not determine legal permissions.
+
+## Bounded research text acquisition — first connector boundary
+
+URI now includes a deliberately narrow HTTP text fetcher. It is configured with exact HTTPS host names that an operator has allow-listed **and** reviewed for source terms. It refuses plain HTTP, embedded credentials, non-standard ports, unapproved hosts, and implicit redirects. It sends a descriptive User-Agent, applies a request timeout and a strict response-byte cap, and accepts only text/plain, text/html, JSON, and XML media types.
+
+The fetcher returns a structured outcome for success, blocked requests, rate limits, HTTP errors, oversized responses, unsupported media types, timeouts, network errors, and decode errors. It does not retry automatically; a caller must implement source-specific retry policy without violating published rate limits. Redirect targets must be reviewed and allow-listed explicitly before a separate request.
+
+Example:
+
+```python
+from uri_core import SourcePolicy, TextSourceFetcher
+
+policy = SourcePolicy(
+    allowed_hosts=frozenset({"api.example.org"}),
+    terms_reviewed_hosts=frozenset({"api.example.org"}),
+    max_bytes=500_000,
+    timeout_seconds=8,
+)
+result = TextSourceFetcher(policy).fetch("https://api.example.org/public-record")
+if result.status == "success":
+    # Treat result.text as untrusted source material; preserve its provenance.
+    print(result.text)
+```
+
+This is a transport boundary, not a complete research acquisition pipeline. It does not parse scholarly formats, interpret robots.txt, determine copyright/license permissions, crawl links, download binary datasets, validate scientific claims, or automatically ingest fetched text into the Evidence Registry. Those require separately tested components. Operators must confirm source terms and collection permissions before allow-listing a host. Do not use broad wildcard host entries.

@@ -6,7 +6,9 @@ URI now includes five explicit scholarly metadata discovery adapters:
 
 - **Crossref Works API** — bibliographic query, DOI, title, authors, publisher, publication date, work type, and a license URL when the API returns one.
 - **arXiv Atom API** — title, abstract, authors, publication timestamp, arXiv identifier/URL, and subject categories.
-- **Europe PMC REST API** — title, DOI/PMID/PMCID, authors, journal, publication date, abstract, and provider-reported open-access/license metadata when present.\n- **PubMed E-utilities** — sequential ESearch + ESummary citation metadata, PMID, DOI where supplied, authors, journal and publication date; no abstract/full-text retrieval in this adapter.\n- **OpenAlex Works API** — bounded metadata search with optional API key and rate-limit header capture.
+- **Europe PMC REST API** — title, DOI/PMID/PMCID, authors, journal, publication date, abstract, and provider-reported open-access/license metadata when present.
+- **PubMed E-utilities** — sequential ESearch + ESummary citation metadata, PMID, DOI where supplied, authors, journal and publication date; no abstract/full-text retrieval in this adapter.
+- **OpenAlex Works API** — bounded metadata search with optional API key and rate-limit header capture.
 
 Use the public API endpoints only; these adapters do not download article PDFs or datasets. They return candidate metadata in the provider-neutral `DiscoveredSource` record.
 

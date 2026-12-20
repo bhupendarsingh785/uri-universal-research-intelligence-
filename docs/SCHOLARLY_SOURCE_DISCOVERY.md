@@ -2,7 +2,7 @@
 
 ## Current providers
 
-URI now includes three explicit scholarly metadata discovery adapters:
+URI now includes five explicit scholarly metadata discovery adapters:
 
 - **Crossref Works API** — bibliographic query, DOI, title, authors, publisher, publication date, work type, and a license URL when the API returns one.
 - **arXiv Atom API** — title, abstract, authors, publication timestamp, arXiv identifier/URL, and subject categories.

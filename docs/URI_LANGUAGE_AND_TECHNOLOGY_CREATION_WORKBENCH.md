@@ -120,3 +120,27 @@ Every generated language must show its release level prominently. “Complete”
 - OWASP Cheat Sheet Series: https://cheatsheetseries.owasp.org/
 
 The selected toolchain's current official docs, license and supported version must be rechecked when implementation begins. The references above are design inputs, not endorsements or a declaration of dependency selection.
+
+
+## 8. Implemented first vertical slice — URI Research Plan DSL v0.1
+
+**Implementation:** `src/uri_core/language_dsl.py`  
+**Status:** Executable declarative DSL slice; not a general-purpose programming language or compiler.
+
+The first DSL accepts a research goal, worker count, multiple topics, sub-questions and HTTPS candidate source URLs, then compiles the source into a validated `ResearchPlan`. It includes a lexer, JSON-string handling, comments, source-positioned syntax errors, source/token/topic bounds, URL validation through the existing research-plan contracts, and negative tests. It performs no network access and never evaluates embedded code.
+
+Example:
+
+```text
+plan "Quantum foundations review" {
+  workers 4;
+  topic "Quantum entanglement" {
+    ask "How is entanglement experimentally verified?";
+    ask "What are the main loopholes in Bell tests?";
+    source "https://arxiv.org";
+    source "https://api.crossref.org";
+  }
+}
+```
+
+This demonstrates a working DSL-to-domain-object path that can be handed to URI's research-plan runner. It does not yet provide user-defined grammar generation, general-purpose types/functions/modules, an intermediate representation, bytecode/native compiler, package manager, formatter, language server, debugger, fuzzing campaign or cross-backend differential testing. REQ-LANG-001..014 remain in progress except for the limited parser/validation/plan-compilation acceptance slice evidenced by the tests.

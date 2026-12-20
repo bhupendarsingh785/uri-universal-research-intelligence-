@@ -115,10 +115,12 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
             if (
                 not address.is_global
                 or address.is_multicast
-                or address.ipv4_mapped is not None
                 or (
                     isinstance(address, ipaddress.IPv6Address)
-                    and any(address in prefix for prefix in nat64_prefixes)
+                    and (
+                        address.ipv4_mapped is not None
+                        or any(address in prefix for prefix in nat64_prefixes)
+                    )
                 )
             ):
                 raise _UnsafeDestination("DNS resolved to a non-public or special-use address")

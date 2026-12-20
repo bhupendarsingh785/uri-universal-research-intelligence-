@@ -562,3 +562,19 @@ This addendum supersedes the stale snapshot metadata at the top of this document
 - Exact-head CI run 50603420589: 308/308 passed on Python 3.11, 3.12 and 3.13.
 
 Still open: parallel DAG execution, worker leases/heartbeats/fencing, run-level summary API, persistent scheduler service, automatic retry policy, and distributed recovery.
+
+
+## Addendum — fenced worker queue and bounded retries (2026-12-20)
+
+Implemented on the active PR branch:
+- Agent-store migration v5 adds worker owner, lease expiry, heartbeat, monotonically increasing fencing token, retry schedule and last error class.
+- SQLiteWorkerQueue claims READ/RESEARCH tasks atomically with BEGIN IMMEDIATE and increments fencing tokens.
+- DAG dependencies are checked before claim; known terminal dependency failures are reconciled into durable blocked states.
+- Heartbeat and completion require current owner, fencing token and unexpired lease.
+- Expired leases requeue only READ/RESEARCH tasks within the attempt budget; other action classes remain interrupted for explicit reconciliation.
+- Bounded exponential retry with optional jitter is limited to explicit transient failure classes and safe action classes.
+- PersistentWorker provides run_once/run_forever polling and heartbeat renewal.
+
+Boundary: this is multi-process, single-host SQLite queueing with local filesystem locking. It is NOT multi-host distributed coordination and is not certified for network filesystems/high-throughput deployment. Fencing protects a downstream side-effect sink only when that sink independently validates the token. Automatic execution remains limited to READ/RESEARCH actions. Multi-host PostgreSQL/Temporal integration, durable service deployment, failover and fault-injection acceptance remain open.
+
+Exact-head CI verification is pending for this addendum.

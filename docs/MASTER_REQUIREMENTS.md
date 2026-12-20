@@ -208,3 +208,15 @@ See `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md` for REQ-LANG-001..0
 
 
 - **REQ-TASK-009 — Reproducible task recovery:** Persist the validated task input context required by an executor. Explicit resume after restart MUST restore the original goal, capability, action class, context and dependency references; missing or unsuccessful dependencies MUST block resumption.
+
+
+## 19. Distributed task execution and worker safety (P0)
+
+- **REQ-WORKER-001 — Atomic ownership:** Every worker claim MUST be atomic and uniquely owned; duplicate concurrent claims are forbidden.
+- **REQ-WORKER-002 — Leases and heartbeats:** Running tasks MUST have expiring leases, owner identity, heartbeat timestamps and bounded lease renewal.
+- **REQ-WORKER-003 — Fencing:** Every ownership grant MUST issue a monotonically increasing fencing token. Completion and every protected side-effect sink MUST reject stale tokens.
+- **REQ-WORKER-004 — Safe lease recovery:** Expired leases MUST be reaped. Automatic requeue is limited to explicitly idempotent, read-only actions; uncertain side effects require reconciliation.
+- **REQ-WORKER-005 — Bounded retry policy:** Retry only classified transient failures, respect deadlines and retry budgets, use exponential backoff with jitter, and avoid retry multiplication across layers.
+- **REQ-WORKER-006 — DAG-aware queueing:** A task MUST NOT be claimed until all declared dependencies have succeeded. Failed dependencies MUST be durably blocked.
+- **REQ-WORKER-007 — Persistent worker lifecycle:** Workers MUST support graceful shutdown, lease renewal, observable status, and restart without losing the durable task ledger.
+- **REQ-WORKER-008 — Deployment guarantees:** Single-host SQLite coordination MUST NOT be described as multi-host distributed execution. Multi-host mode requires a transactional server database or durable workflow service, fencing-aware sinks, fault-injection tests and operational acceptance.

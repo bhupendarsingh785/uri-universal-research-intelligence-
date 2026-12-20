@@ -74,3 +74,33 @@ def test_runtime_allows_approved_action_to_reach_transport(tmp_path):
     result = runtime.fetcher.fetch("https://research.example/paper")
     assert calls == [("research.example", 443, socket.SOCK_STREAM)]
     assert result.status is AcquisitionStatus.NETWORK_ERROR
+
+
+def test_runtime_can_compose_all_discovery_providers_through_policy_gateway(tmp_path):
+    from uri_core.discovery_gateway import DEFAULT_DISCOVERY_HOSTS, DiscoveryGateway
+    now = datetime.now(timezone.utc)
+    registry = SourcePolicyRegistry(tmp_path / "all-providers.sqlite")
+    for host in DEFAULT_DISCOVERY_HOSTS:
+        registry.add(SourcePolicyRecord(
+            provider=host, host=host, terms_url=f"https://{host}/terms",
+            reviewed_at=now - timedelta(minutes=1), expires_at=now + timedelta(days=1),
+            reviewed_by="operator", decision=ReviewDecision.APPROVED,
+            allowed_actions=frozenset({SourceAction.METADATA}),
+            permission_basis="Explicit metadata-only approval.",
+        ))
+    runtime = create_research_runtime(
+        acquisition_policy=_policy(), source_policy_registry=registry,
+        source_action=SourceAction.METADATA, discovery_email="uri@example.org",
+    )
+    assert runtime.discovery is not None
+    assert len(runtime.discovery.providers) == 5
+    assert all(isinstance(p._opener, DiscoveryGateway) for p in runtime.discovery.providers)
+
+
+def test_runtime_requires_contact_email_for_discovery_credentials(tmp_path):
+    registry = _approved_registry(tmp_path / "policy.sqlite")
+    with pytest.raises(ValueError, match="require discovery_email"):
+        create_research_runtime(
+            acquisition_policy=_policy(), source_policy_registry=registry,
+            openalex_api_key="test-token",
+        )

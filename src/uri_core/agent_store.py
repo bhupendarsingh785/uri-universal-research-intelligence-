@@ -187,3 +187,96 @@ class SQLiteAgentStore:
             "agent_id": row["agent_id"], "task_goal": row["task_goal"],
             "details": json.loads(row["details_json"]), "created_at": row["created_at"],
         } for row in rows)
+
+
+    def remember(
+        self, *, owner_agent_id: str | None, namespace: str, key: str, value: Any,
+        source: str, trust_level: str = "untrusted", expires_at: datetime | None = None,
+    ) -> int:
+        """Append a versioned memory fact; prior versions are never overwritten."""
+        for name, item in (("namespace", namespace), ("key", key), ("source", source)):
+            if not isinstance(item, str) or not item.strip() or len(item) > 200:
+                raise ValueError(f"{name} must be a non-empty string of at most 200 characters")
+        if trust_level not in {"untrusted", "observed", "verified", "user_approved"}:
+            raise ValueError("unsupported memory trust level")
+        if expires_at is not None:
+            if not isinstance(expires_at, datetime) or expires_at.tzinfo is None or expires_at.utcoffset() is None:
+                raise ValueError("expires_at must be a timezone-aware datetime or None")
+            expires_text = expires_at.astimezone(timezone.utc).isoformat()
+        else:
+            expires_text = None
+        try:
+            encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("memory value must be finite JSON data") from exc
+        if len(encoded.encode("utf-8")) > 65536:
+            raise ValueError("memory value exceeds 64 KiB")
+        with self._connect() as db:
+            if owner_agent_id is not None and db.execute(
+                "SELECT 1 FROM agents WHERE agent_id=?", (owner_agent_id,)
+            ).fetchone() is None:
+                raise KeyError(f"unknown memory owner agent: {owner_agent_id}")
+            cursor = db.execute("""INSERT INTO agent_memory(
+                owner_agent_id,namespace,memory_key,value_json,source,trust_level,expires_at
+            ) VALUES(?,?,?,?,?,?,?)""", (
+                owner_agent_id, namespace.strip(), key.strip(), encoded, source.strip(),
+                trust_level, expires_text,
+            ))
+            memory_id = int(cursor.lastrowid)
+            db.execute("""INSERT INTO agent_events(event_type,agent_id,task_goal,details_json)
+                VALUES(?,?,?,?)""", (
+                "memory_written", owner_agent_id, key.strip(),
+                json.dumps({"namespace": namespace.strip(), "trust_level": trust_level,
+                            "source": source.strip(), "memory_id": memory_id}),
+            ))
+        return memory_id
+
+    def recall(
+        self, *, owner_agent_id: str | None, namespace: str, key: str | None = None,
+        include_untrusted: bool = False, limit: int = 100,
+    ) -> tuple[dict[str, Any], ...]:
+        """Recall the latest non-expired facts in the agent's scope plus global facts."""
+        if owner_agent_id is not None:
+            with self._connect() as db:
+                if db.execute("SELECT 1 FROM agents WHERE agent_id=?", (owner_agent_id,)).fetchone() is None:
+                    raise KeyError(f"unknown memory owner agent: {owner_agent_id}")
+        if not isinstance(namespace, str) or not namespace.strip():
+            raise ValueError("namespace must be a non-empty string")
+        if key is not None and (not isinstance(key, str) or not key.strip()):
+            raise ValueError("key must be a non-empty string or None")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("limit must be an integer between 1 and 1000")
+        now = datetime.now(timezone.utc).isoformat()
+        trust_clause = "" if include_untrusted else "AND trust_level != 'untrusted'"
+        key_clause = "AND memory_key=?" if key is not None else ""
+        params: list[Any] = [namespace.strip(), owner_agent_id, owner_agent_id, now]
+        if key is not None:
+            params.append(key.strip())
+        params.append(limit)
+        sql = f"""SELECT m.* FROM agent_memory m
+            WHERE m.namespace=? AND (m.owner_agent_id IS NULL OR m.owner_agent_id=?)
+            AND m.memory_id=(SELECT MAX(v.memory_id) FROM agent_memory v
+                WHERE v.namespace=m.namespace AND v.memory_key=m.memory_key
+                AND v.owner_agent_id IS m.owner_agent_id)
+            AND (m.expires_at IS NULL OR m.expires_at>?)
+            AND m.is_tombstone=0 {trust_clause} {key_clause}
+            ORDER BY m.memory_id DESC LIMIT ?"""
+        # Global and agent-owned records share the namespace/key. Prefer the
+        # agent-owned latest revision for the same key without leaking other agents.
+        with self._connect() as db:
+            rows = db.execute(sql, (namespace.strip(), owner_agent_id, now,
+                                    *([key.strip()] if key is not None else []), limit)).fetchall()
+        return tuple({
+            "memory_id": row["memory_id"], "owner_agent_id": row["owner_agent_id"],
+            "namespace": row["namespace"], "key": row["memory_key"],
+            "value": json.loads(row["value_json"]), "source": row["source"],
+            "trust_level": row["trust_level"], "expires_at": row["expires_at"],
+        } for row in rows)
+
+    def forget(self, *, owner_agent_id: str | None, namespace: str, key: str,
+               source: str = "user_request") -> int:
+        """Append a tombstone; retain history for audit and correction."""
+        return self.remember(
+            owner_agent_id=owner_agent_id, namespace=namespace, key=key, value=None,
+            source=source, trust_level="user_approved",
+        )

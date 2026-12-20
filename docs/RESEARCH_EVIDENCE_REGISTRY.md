@@ -72,3 +72,15 @@ if result.status == "success":
 ```
 
 This is a transport boundary, not a complete research acquisition pipeline. It does not parse scholarly formats, interpret robots.txt, determine copyright/license permissions, crawl links, download binary datasets, validate scientific claims, or automatically ingest fetched text into the Evidence Registry. Those require separately tested components. Operators must confirm source terms and collection permissions before allow-listing a host. Do not use broad wildcard host entries.
+
+
+## Evidence revisions and schema migration v2
+
+SQLite evidence storage now records schema migration versions 1 and 2. Migration v2 adds an append-only `evidence_versions` table and backfills one initial version for every record already present in a v1 database. Each version stores a SHA-256 fingerprint over source URL, title, publisher/author, publication date, license label, acquisition status, content and normalized metadata. Retrieval timestamp is retained as provenance but excluded from the content fingerprint, so a repeat fetch of unchanged evidence does not create a false content revision.
+
+- `EvidenceRegistry.ingest(record)` preserves the original deduplication behavior: a duplicate normalized URL does not overwrite the canonical record or create a revision.
+- `EvidenceRegistry.ingest_version(record)` explicitly appends a changed snapshot for an existing URL.
+- `EvidenceRegistry.versions(record_id)` returns the ordered immutable snapshot history.
+- Acquisition attempts append a new version only when the evidence fingerprint changes; all attempts remain separately recorded.
+
+This preserves original evidence and makes changes inspectable. It is not yet claim-level evidence versioning, a distributed event store, or a full provenance graph.

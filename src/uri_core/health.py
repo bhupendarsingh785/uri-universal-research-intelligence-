@@ -53,6 +53,8 @@ class HealthReport:
 
     @property
     def status(self) -> HealthStatus:
+        if not self.results:
+            return HealthStatus.DEGRADED
         if any(item.status is HealthStatus.FAILED for item in self.results):
             return HealthStatus.FAILED
         if any(item.status is HealthStatus.DEGRADED for item in self.results):

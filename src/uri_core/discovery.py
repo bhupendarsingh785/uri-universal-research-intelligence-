@@ -38,9 +38,40 @@ class DiscoveryProvider(Protocol):
 def _validate_query(query: str, limit: int) -> str:
     if not isinstance(query, str) or not query.strip():
         raise ValueError("query must be a non-empty string")
+    if len(query) > 500:
+        raise ValueError("query must not exceed 500 characters")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
         raise ValueError("limit must be an integer between 1 and 50")
     return query.strip()
+
+
+def _validate_timeout(timeout: float) -> None:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 60:
+        raise ValueError("timeout must be greater than 0 and at most 60 seconds")
+
+
+def _read_bounded(response, provider: str) -> bytes:
+    if int(response.status) != 200:
+        raise RuntimeError(f"{provider} returned HTTP {response.status}")
+    raw = response.read(2_000_001)
+    if not isinstance(raw, bytes):
+        raise ValueError(f"{provider} returned a non-byte response")
+    if len(raw) > 2_000_000:
+        raise ValueError(f"{provider} response exceeded 2 MB")
+    return raw
+
+
+def _request_json(url: str, timeout: float, opener: Callable) -> dict:
+    request = urllib.request.Request(
+        url,
+        headers={"Accept": "application/json", "User-Agent": "URI-Research/0.2"},
+    )
+    with opener(request, timeout=timeout) as response:
+        raw = _read_bounded(response, "discovery provider")
+    data = json.loads(raw.decode("utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("discovery provider returned an invalid JSON object")
+    return data
 
 
 def _parse_crossref_date(value: dict | None) -> datetime | None:
@@ -55,29 +86,12 @@ def _parse_crossref_date(value: dict | None) -> datetime | None:
         month = int(values[1]) if len(values) > 1 else 1
         day = int(values[2]) if len(values) > 2 else 1
         return datetime(year, month, day, tzinfo=timezone.utc)
-    except (ValueError, TypeError, IndexError):
+    except (ValueError, TypeError, IndexError, OverflowError):
         return None
 
 
-def _request_json(url: str, timeout: float, opener: Callable) -> dict:
-    request = urllib.request.Request(
-        url,
-        headers={"Accept": "application/json", "User-Agent": "URI-Research/0.1"},
-    )
-    with opener(request, timeout=timeout) as response:
-        if int(response.status) != 200:
-            raise RuntimeError(f"discovery provider returned HTTP {response.status}")
-        raw = response.read(2_000_001)
-    if len(raw) > 2_000_000:
-        raise ValueError("discovery response exceeded 2 MB")
-    data = json.loads(raw.decode("utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("discovery provider returned an invalid JSON object")
-    return data
-
-
 class CrossrefProvider:
-    """Search Crossref works API; requires a caller-supplied contactable User-Agent."""
+    """Search Crossref Works API; requires a caller-supplied contactable User-Agent."""
 
     name = "crossref"
 
@@ -89,8 +103,7 @@ class CrossrefProvider:
     ) -> None:
         if not isinstance(mailto, str) or "@" not in mailto or any(c.isspace() for c in mailto):
             raise ValueError("mailto must be a valid contact email")
-        if not 0 < timeout <= 60:
-            raise ValueError("timeout must be greater than 0 and at most 60")
+        _validate_timeout(timeout)
         self.mailto = mailto
         self.timeout = timeout
         self._opener = opener
@@ -106,7 +119,8 @@ class CrossrefProvider:
         payload = _request_json(
             "https://api.crossref.org/works?" + params, self.timeout, self._opener
         )
-        items = payload.get("message", {}).get("items", [])
+        message = payload.get("message")
+        items = message.get("items", []) if isinstance(message, dict) else []
         if not isinstance(items, list):
             raise ValueError("Crossref response items must be a list")
         results = []
@@ -115,26 +129,34 @@ class CrossrefProvider:
                 continue
             doi = item.get("DOI")
             title_values = item.get("title")
-            title = title_values[0].strip() if isinstance(title_values, list) and title_values and isinstance(title_values[0], str) else ""
-            if not doi or not title:
+            title = title_values[0].strip() if (
+                isinstance(title_values, list) and title_values and isinstance(title_values[0], str)
+            ) else ""
+            if not isinstance(doi, str) or not doi.strip() or not title:
                 continue
+            raw_authors = item.get("author")
             authors = tuple(
-                " ".join(part for part in (author.get("given"), author.get("family")) if part)
-                for author in item.get("author", [])
+                " ".join(
+                    part for part in (author.get("given"), author.get("family"))
+                    if isinstance(part, str) and part.strip()
+                )
+                for author in raw_authors
                 if isinstance(author, dict) and (author.get("given") or author.get("family"))
-            )
-            licenses = item.get("license") or []
+            ) if isinstance(raw_authors, list) else ()
+            licenses = item.get("license")
             license_url = next(
-                (entry.get("URL") for entry in licenses if isinstance(entry, dict) and entry.get("URL")),
+                (entry.get("URL") for entry in licenses
+                 if isinstance(entry, dict) and isinstance(entry.get("URL"), str)),
                 None,
-            )
+            ) if isinstance(licenses, list) else None
+            publisher = item.get("publisher")
             results.append(DiscoveredSource(
                 provider=self.name,
-                source_id=str(doi),
+                source_id=doi.strip(),
                 title=title,
-                source_url="https://doi.org/" + urllib.parse.quote(str(doi), safe="/"),
-                publisher=item.get("publisher"),
-                authors=authors,
+                source_url="https://doi.org/" + urllib.parse.quote(doi.strip(), safe="/"),
+                publisher=publisher if isinstance(publisher, str) else None,
+                authors=tuple(author for author in authors if author),
                 published_at=_parse_crossref_date(item.get("published") or item.get("created")),
                 license_url=license_url,
                 metadata={"type": item.get("type")},
@@ -143,7 +165,7 @@ class CrossrefProvider:
 
 
 class ArxivProvider:
-    """Search arXiv Atom API using bounded XML parsing (no full-text download)."""
+    """Search arXiv Atom API; does not retrieve paper PDFs."""
 
     name = "arxiv"
     _NS = {"atom": "http://www.w3.org/2005/Atom"}
@@ -153,8 +175,7 @@ class ArxivProvider:
         timeout: float = 10.0,
         opener: Callable = urllib.request.urlopen,
     ) -> None:
-        if not 0 < timeout <= 60:
-            raise ValueError("timeout must be greater than 0 and at most 60")
+        _validate_timeout(timeout)
         self.timeout = timeout
         self._opener = opener
 
@@ -169,20 +190,18 @@ class ArxivProvider:
         })
         request = urllib.request.Request(
             "https://export.arxiv.org/api/query?" + params,
-            headers={"Accept": "application/atom+xml", "User-Agent": "URI-Research/0.1"},
+            headers={"Accept": "application/atom+xml", "User-Agent": "URI-Research/0.2"},
         )
         with self._opener(request, timeout=self.timeout) as response:
-            if int(response.status) != 200:
-                raise RuntimeError(f"arXiv returned HTTP {response.status}")
-            raw = response.read(2_000_001)
-        if len(raw) > 2_000_000:
-            raise ValueError("arXiv response exceeded 2 MB")
+            raw = _read_bounded(response, "arXiv")
         root = ET.fromstring(raw)
         results = []
         for entry in root.findall("atom:entry", self._NS)[:limit]:
-            identifier = (entry.findtext("atom:id", default="", namespaces=self._NS)).strip()
-            title = " ".join((entry.findtext("atom:title", default="", namespaces=self._NS)).split())
-            if not identifier or not title:
+            identifier = entry.findtext("atom:id", default="", namespaces=self._NS).strip()
+            title = " ".join(entry.findtext(
+                "atom:title", default="", namespaces=self._NS
+            ).split())
+            if not identifier.startswith("https://arxiv.org/abs/") or not title:
                 continue
             authors = tuple(
                 name.text.strip() for name in entry.findall("atom:author/atom:name", self._NS)
@@ -191,10 +210,12 @@ class ArxivProvider:
             published = entry.findtext("atom:published", default="", namespaces=self._NS)
             try:
                 published_at = datetime.fromisoformat(published.replace("Z", "+00:00"))
-            except ValueError:
+                if published_at.tzinfo is None:
+                    published_at = None
+            except (ValueError, TypeError):
                 published_at = None
             abstract = " ".join(
-                (entry.findtext("atom:summary", default="", namespaces=self._NS)).split()
+                entry.findtext("atom:summary", default="", namespaces=self._NS).split()
             ) or None
             results.append(DiscoveredSource(
                 provider=self.name,
@@ -205,8 +226,97 @@ class ArxivProvider:
                 published_at=published_at,
                 abstract=abstract,
                 metadata={"categories": tuple(
-                    item.attrib.get("term", "") for item in entry.findall("atom:category", self._NS)
+                    item.attrib.get("term", "")
+                    for item in entry.findall("atom:category", self._NS)
+                    if item.attrib.get("term")
                 )},
+            ))
+        return tuple(results)
+
+
+class EuropePMCProvider:
+    """Search Europe PMC metadata/abstracts; never downloads full text or XML."""
+
+    name = "europe_pmc"
+
+    def __init__(
+        self,
+        timeout: float = 10.0,
+        opener: Callable = urllib.request.urlopen,
+    ) -> None:
+        _validate_timeout(timeout)
+        self.timeout = timeout
+        self._opener = opener
+
+    def search(self, query: str, limit: int = 10) -> tuple[DiscoveredSource, ...]:
+        query = _validate_query(query, limit)
+        params = urllib.parse.urlencode({
+            "query": query,
+            "format": "json",
+            "pageSize": limit,
+            "resultType": "core",
+        })
+        payload = _request_json(
+            "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + params,
+            self.timeout,
+            self._opener,
+        )
+        results_data = payload.get("resultList")
+        items = results_data.get("result", []) if isinstance(results_data, dict) else []
+        if not isinstance(items, list):
+            raise ValueError("Europe PMC response result list must be a list")
+        results = []
+        for item in items[:limit]:
+            if not isinstance(item, dict):
+                continue
+            title = item.get("title")
+            if not isinstance(title, str) or not title.strip():
+                continue
+            pmid = item.get("pmid")
+            pmcid = item.get("pmcid")
+            doi = item.get("doi")
+            if isinstance(doi, str) and doi.strip():
+                source_id = "doi:" + doi.strip()
+                source_url = "https://doi.org/" + urllib.parse.quote(doi.strip(), safe="/")
+            elif isinstance(pmcid, str) and pmcid.strip():
+                source_id = "pmcid:" + pmcid.strip()
+                source_url = "https://europepmc.org/article/PMC/" + urllib.parse.quote(pmcid.strip())
+            elif isinstance(pmid, str) and pmid.strip():
+                source_id = "pmid:" + pmid.strip()
+                source_url = "https://europepmc.org/article/MED/" + urllib.parse.quote(pmid.strip())
+            else:
+                continue
+            raw_authors = item.get("authorList")
+            author_items = raw_authors.get("author", []) if isinstance(raw_authors, dict) else []
+            authors = tuple(
+                author["fullName"].strip()
+                for author in author_items
+                if isinstance(author, dict) and isinstance(author.get("fullName"), str)
+                and author["fullName"].strip()
+            ) if isinstance(author_items, list) else ()
+            date_value = item.get("firstPublicationDate")
+            try:
+                published_at = datetime.fromisoformat(date_value).replace(tzinfo=timezone.utc) if isinstance(date_value, str) else None
+            except ValueError:
+                published_at = None
+            abstract = item.get("abstractText")
+            journal = item.get("journalTitle")
+            results.append(DiscoveredSource(
+                provider=self.name,
+                source_id=source_id,
+                title=title.strip(),
+                source_url=source_url,
+                publisher=journal if isinstance(journal, str) else None,
+                authors=authors,
+                published_at=published_at,
+                abstract=abstract.strip() if isinstance(abstract, str) and abstract.strip() else None,
+                metadata={
+                    "pmid": pmid,
+                    "pmcid": pmcid,
+                    "doi": doi,
+                    "is_open_access": item.get("isOpenAccess"),
+                    "license": item.get("license"),
+                },
             ))
         return tuple(results)
 
@@ -222,14 +332,16 @@ class SourceDiscovery:
             raise ValueError("provider names must be unique")
         self.providers = tuple(providers)
 
-    def search(self, query: str, limit_per_provider: int = 10) -> dict[str, tuple[DiscoveredSource, ...] | str]:
+    def search(
+        self, query: str, limit_per_provider: int = 10
+    ) -> dict[str, tuple[DiscoveredSource, ...] | str]:
         query = _validate_query(query, limit_per_provider)
-        results = {}
+        results: dict[str, tuple[DiscoveredSource, ...] | str] = {}
         for provider in self.providers:
             try:
                 results[provider.name] = provider.search(query, limit_per_provider)
             except Exception as exc:
-                # Keep provider failures isolated and visible without exposing response bodies.
+                # Keep provider failures isolated; never expose response bodies or secrets.
                 results[provider.name] = ()
                 results[provider.name + "_error"] = type(exc).__name__
         return results

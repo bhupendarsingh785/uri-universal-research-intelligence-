@@ -95,3 +95,39 @@ def test_persistent_worker_runs_on_postgres_queue(queue):
     assert worker.run_once() is True
     assert worker.run_once() is False
     assert queue.get(task["task_run_id"])["state"]=="succeeded"
+
+def test_postgres_restarts_entire_dag_run_after_safe_worker_crash(queue):
+    parent=queue.enqueue(run_id="restart-dag",task_id="parent",goal="parent",capability="research",
+                         action_class="research",max_attempts=3)
+    child=queue.enqueue(run_id="restart-dag",task_id="child",goal="child",capability="research",
+                        action_class="research",dependencies=("parent",),max_attempts=2)
+    old=queue.claim("crashed-worker",lease_seconds=30)
+    assert old.task_run_id==parent["task_run_id"]
+    with queue._connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE uri_worker_tasks SET lease_expires_at=NOW()-INTERVAL '1 minute' WHERE task_run_id=%s",
+                        (parent["task_run_id"],))
+    recovered=queue.recover_run("restart-dag")
+    assert recovered["state"]=="pending" and recovered["reaped_leases"]==1
+    new=queue.claim("replacement-worker")
+    assert new.task_run_id==parent["task_run_id"] and new.fencing_token>old.fencing_token
+    queue.complete(new,{"parent":"done"})
+    child_lease=queue.claim("child-worker")
+    assert child_lease.task_run_id==child["task_run_id"]
+    queue.complete(child_lease,{"child":"done"})
+    assert queue.summarize_run("restart-dag")["state"]=="succeeded"
+
+def test_postgres_run_recovery_quarantines_unsafe_expired_work(queue):
+    unsafe=queue.enqueue(run_id="unsafe-dag",task_id="unsafe",goal="unsafe",
+                         capability="ops",action_class="external_side_effect")
+    child=queue.enqueue(run_id="unsafe-dag",task_id="child",goal="child",capability="research",
+                        action_class="research",dependencies=("unsafe",))
+    with queue._connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""UPDATE uri_worker_tasks SET state='running',attempt_count=1,
+                lease_owner='dead-worker',lease_expires_at=NOW()-INTERVAL '1 minute'
+                WHERE task_run_id=%s""",(unsafe["task_run_id"],))
+    recovered=queue.recover_run("unsafe-dag")
+    assert recovered["state"]=="interrupted"
+    assert queue.get(unsafe["task_run_id"])["state"]=="interrupted"
+    assert queue.get(child["task_run_id"])["state"]=="blocked"

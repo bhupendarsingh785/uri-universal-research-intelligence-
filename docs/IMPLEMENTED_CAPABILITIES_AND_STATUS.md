@@ -617,3 +617,11 @@ Exact-head CI verification is pending for this addendum.
 - HTTP 429/5xx and transport failures are retryable; safety/recitation blocks and malformed structured output are non-retryable, so the router does not route around safety controls.
 - ModelRouter can combine GeminiGenerateContentClient with OpenAIResponsesClient under explicit capability/data-class route policy and transient-only fallback.
 - Adapter tests use mocked HTTP responses. Live Gemini/OpenAI contract tests, cost/latency budgets, streaming/tool session routing, persistent circuit state and regional compliance acceptance remain open.
+
+
+## Addendum — run-level DAG recovery API (2026-12-20)
+
+- PostgreSQL backend now exposes run-scoped `recover_run(run_id)` and `summarize_run(run_id)`.
+- Recovery reaps expired safe leases for that run, requeues only READ/RESEARCH tasks within attempt budget, blocks descendants of failed/interrupted parents, and returns state counts.
+- Unsafe or exhausted work is quarantined as interrupted; a run reports succeeded only when all persisted tasks succeeded.
+- PostgreSQL integration tests cover safe parent recovery followed by dependent-child completion and unsafe parent quarantine with blocked descendant.

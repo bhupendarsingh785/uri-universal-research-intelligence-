@@ -260,14 +260,20 @@ class PostgresWorkerQueue:
                             {"error_class":error_class,"attempt":row["attempt_count"],"next_attempt_at":str(next_at)})
         return dict(updated)
 
-    def reconcile_dependencies(self,*,limit:int=1000)->int:
+    def reconcile_dependencies(self,*,run_id:str|None=None,limit:int=1000)->int:
         if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=1000:
             raise ValueError("limit must be between 1 and 1000")
+        if run_id is not None and (not isinstance(run_id,str) or not run_id.strip()):
+            raise ValueError("run_id must be non-empty or None")
         blocked=0
         with self._connect() as conn:
             with conn.cursor() as cur:
-                cur.execute("""SELECT * FROM uri_worker_tasks WHERE state='pending'
-                    ORDER BY created_at LIMIT %s FOR UPDATE SKIP LOCKED""",(limit,))
+                if run_id is None:
+                    cur.execute("""SELECT * FROM uri_worker_tasks WHERE state='pending'
+                        ORDER BY created_at LIMIT %s FOR UPDATE SKIP LOCKED""",(limit,))
+                else:
+                    cur.execute("""SELECT * FROM uri_worker_tasks WHERE state='pending' AND run_id=%s
+                        ORDER BY created_at LIMIT %s FOR UPDATE SKIP LOCKED""",(run_id,limit))
                 for row in cur.fetchall():
                     failed=[]
                     for dep in row["dependencies"]:
@@ -284,15 +290,22 @@ class PostgresWorkerQueue:
                         blocked+=1
         return blocked
 
-    def reap_expired(self,*,limit:int=1000)->int:
+    def reap_expired(self,*,run_id:str|None=None,limit:int=1000)->int:
         if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=1000:
             raise ValueError("limit must be between 1 and 1000")
+        if run_id is not None and (not isinstance(run_id,str) or not run_id.strip()):
+            raise ValueError("run_id must be non-empty or None")
         count=0; now=datetime.now(timezone.utc)
         with self._connect() as conn:
             with conn.cursor() as cur:
-                cur.execute("""SELECT * FROM uri_worker_tasks WHERE state='running'
-                    AND lease_expires_at<=NOW() ORDER BY lease_expires_at
-                    LIMIT %s FOR UPDATE SKIP LOCKED""",(limit,))
+                if run_id is None:
+                    cur.execute("""SELECT * FROM uri_worker_tasks WHERE state='running'
+                        AND lease_expires_at<=NOW() ORDER BY lease_expires_at
+                        LIMIT %s FOR UPDATE SKIP LOCKED""",(limit,))
+                else:
+                    cur.execute("""SELECT * FROM uri_worker_tasks WHERE state='running' AND run_id=%s
+                        AND lease_expires_at<=NOW() ORDER BY lease_expires_at
+                        LIMIT %s FOR UPDATE SKIP LOCKED""",(run_id,limit))
                 for row in cur.fetchall():
                     safe=(not row["cancellation_requested"] and row["action_class"] in _SAFE
                           and row["attempt_count"]<row["max_attempts"])
@@ -309,3 +322,36 @@ class PostgresWorkerQueue:
                     self._event(cur,row["task_run_id"],"lease_expired",{"requeued":safe})
                     count+=1
         return count
+
+
+    def summarize_run(self,run_id:str)->dict[str,Any]:
+        if not isinstance(run_id,str) or not run_id.strip():
+            raise ValueError("run_id must be non-empty")
+        states=("pending","running","succeeded","failed","blocked","cancelled","interrupted")
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""SELECT state,COUNT(*) AS count FROM uri_worker_tasks
+                    WHERE run_id=%s GROUP BY state""",(run_id.strip(),))
+                rows=cur.fetchall()
+        if not rows: raise KeyError(f"unknown run: {run_id}")
+        counts={state:0 for state in states}
+        for row in rows:
+            if row["state"] in counts: counts[row["state"]]=int(row["count"])
+        total=sum(counts.values())
+        if counts["running"]: state="running"
+        elif counts["pending"]: state="pending"
+        elif counts["interrupted"]: state="interrupted"
+        elif counts["failed"] or counts["blocked"]: state="failed"
+        elif counts["cancelled"]: state="cancelled"
+        elif counts["succeeded"]==total: state="succeeded"
+        else: state="unknown"
+        return {"run_id":run_id.strip(),"state":state,"total_tasks":total,"state_counts":counts}
+
+    def recover_run(self,run_id:str)->dict[str,Any]:
+        """Reap safe expired tasks and reconcile descendants for one durable DAG run."""
+        if not isinstance(run_id,str) or not run_id.strip():
+            raise ValueError("run_id must be non-empty")
+        reaped=self.reap_expired(run_id=run_id.strip())
+        blocked=self.reconcile_dependencies(run_id=run_id.strip())
+        summary=self.summarize_run(run_id)
+        return {**summary,"reaped_leases":reaped,"blocked_descendants":blocked}

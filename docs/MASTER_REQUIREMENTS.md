@@ -259,3 +259,12 @@ See `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md` for REQ-LANG-001..0
 - **REQ-MODEL-004 — Circuit breaking:** Repeated transient failures MUST open a bounded circuit; successful calls reset route health.
 - **REQ-MODEL-005 — Secret handling:** Provider keys MUST come from explicit secret/environment injection, never source files, logs or model-generated config.
 - **REQ-MODEL-006 — Provider acceptance:** Each configured provider requires live contract tests, quota/error behavior, structured-output conformance and privacy/data-residency review before production use.
+
+
+## 24. Run-level DAG recovery (P0)
+
+- **REQ-DAG-RECOVERY-001 — Durable run summary:** A run summary MUST derive from persisted task states and must never infer success from an empty, partial or missing task set.
+- **REQ-DAG-RECOVERY-002 — Run-scoped recovery:** Operators MUST be able to recover/reconcile one run without mutating unrelated runs.
+- **REQ-DAG-RECOVERY-003 — Dependency release:** Recovered child tasks MUST remain pending until every dependency succeeds.
+- **REQ-DAG-RECOVERY-004 — Unsafe quarantine:** Expired or exhausted non-idempotent tasks MUST remain interrupted for explicit reconciliation; descendants MUST be blocked.
+- **REQ-DAG-RECOVERY-005 — Recovery evidence:** Reaping, retries, blocking and terminal outcomes MUST be observable in durable event/status records.

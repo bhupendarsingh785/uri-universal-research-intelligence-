@@ -321,6 +321,114 @@ class EuropePMCProvider:
         return tuple(results)
 
 
+class OpenAlexProvider:
+    """Search OpenAlex Works metadata; no full-text or dataset downloads."""
+
+    name = "openalex"
+
+    def __init__(
+        self,
+        mailto: str | None = None,
+        api_key: str | None = None,
+        timeout: float = 10.0,
+        opener: Callable = urllib.request.urlopen,
+    ) -> None:
+        _validate_timeout(timeout)
+        if mailto is not None and (
+            not isinstance(mailto, str) or "@" not in mailto
+            or any(character.isspace() for character in mailto)
+        ):
+            raise ValueError("mailto must be a valid contact email or None")
+        if api_key is not None and (
+            not isinstance(api_key, str) or not api_key.strip()
+            or any(character.isspace() for character in api_key)
+        ):
+            raise ValueError("api_key must be a non-empty token or None")
+        self.mailto = mailto
+        self.api_key = api_key
+        self.timeout = timeout
+        self._opener = opener
+
+    def search(self, query: str, limit: int = 10) -> tuple[DiscoveredSource, ...]:
+        query = _validate_query(query, limit)
+        params = {"search": query, "per-page": limit}
+        if self.mailto:
+            params["mailto"] = self.mailto
+        url = "https://api.openalex.org/works?" + urllib.parse.urlencode(params)
+        headers = {"Accept": "application/json", "User-Agent": (
+            "URI-Research/0.3" + (f" (mailto:{self.mailto})" if self.mailto else "")
+        )}
+        if self.api_key:
+            headers["Authorization"] = "Bearer " + self.api_key
+        request = urllib.request.Request(url, headers=headers)
+        with self._opener(request, timeout=self.timeout) as response:
+            raw = _read_bounded(response, "OpenAlex")
+            rate_headers = {
+                name: response.headers.get(name)
+                for name in ("X-RateLimit-Limit", "X-RateLimit-Remaining",
+                             "X-RateLimit-Credits-Used", "X-RateLimit-Reset",
+                             "Retry-After")
+                if getattr(response, "headers", None) is not None
+                and response.headers.get(name) is not None
+            }
+        payload = json.loads(raw.decode("utf-8"))
+        items = payload.get("results") if isinstance(payload, dict) else None
+        if not isinstance(items, list):
+            raise ValueError("OpenAlex response results must be a list")
+        results = []
+        for item in items[:limit]:
+            if not isinstance(item, dict):
+                continue
+            openalex_id = item.get("id")
+            title = item.get("title")
+            if not isinstance(openalex_id, str) or not openalex_id.startswith(
+                "https://openalex.org/W"
+            ) or not isinstance(title, str) or not title.strip():
+                continue
+            doi = item.get("doi")
+            if isinstance(doi, str) and doi.startswith("https://doi.org/"):
+                source_url = doi
+            else:
+                source_url = openalex_id
+            authorships = item.get("authorships")
+            authors = tuple(
+                author["author"]["display_name"].strip()
+                for author in authorships
+                if isinstance(author, dict) and isinstance(author.get("author"), dict)
+                and isinstance(author["author"].get("display_name"), str)
+                and author["author"]["display_name"].strip()
+            ) if isinstance(authorships, list) else ()
+            primary = item.get("primary_location")
+            source = primary.get("source") if isinstance(primary, dict) else None
+            publisher = source.get("display_name") if isinstance(source, dict) else None
+            oa = item.get("open_access")
+            license_claim = oa.get("license") if isinstance(oa, dict) else None
+            publication_year = item.get("publication_year")
+            try:
+                published_at = datetime(int(publication_year), 1, 1, tzinfo=timezone.utc)
+            except (TypeError, ValueError, OverflowError):
+                published_at = None
+            results.append(DiscoveredSource(
+                provider=self.name,
+                source_id=openalex_id.rsplit("/", 1)[-1],
+                title=title.strip(),
+                source_url=source_url,
+                publisher=publisher if isinstance(publisher, str) else None,
+                authors=authors,
+                published_at=published_at,
+                abstract=None,
+                license_url=None,
+                metadata={
+                    "doi": doi,
+                    "openalex_id": openalex_id,
+                    "is_oa": oa.get("is_oa") if isinstance(oa, dict) else None,
+                    "provider_license_claim": license_claim,
+                    "rate_limit_headers": rate_headers,
+                },
+            ))
+        return tuple(results)
+
+
 class SourceDiscovery:
     """Run explicitly selected providers with per-provider failure isolation."""
 

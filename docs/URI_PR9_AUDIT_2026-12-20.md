@@ -66,3 +66,19 @@ The next work should be additive and requirement-traceable, in this order:
 - Keep research freedom broad while maintaining source rights, policy, resource and security boundaries.
 - Every new capability must have a requirement ID, implementation, negative tests, migration/rollback plan where applicable, and exact-head CI evidence.
 - Do not claim model training, autonomous self-repair, production readiness, or zero defects without corresponding reproducible evidence.
+
+
+## 6. Follow-on implementation — durable task execution (added after initial audit)
+
+The initial audit identified the missing durable task ledger and HeadAgent integration. The branch now contains an additive implementation:
+
+- Agent database schema migration v3 adds `agent_task_runs` without changing existing agent/evidence migration tables.
+- Durable task records store run/task IDs, action class, dependencies, owner, lifecycle state, attempt budget, output/error, cancellation request and timestamps.
+- State changes use expected-state compare-and-set; illegal/stale transitions are rejected.
+- Idempotency-key reuse is accepted only for an identical immutable task request; conflicting reuse is rejected.
+- Process recovery marks running tasks interrupted and never replays them automatically.
+- Explicit resume is bounded by attempts and rejects external-side-effect/destructive action classes.
+- HeadAgent now persists tasks before execution, updates lifecycle state, marks failed dependencies blocked, records approval denials, and returns task/run IDs in AgentResult.
+- Regression tests added in `tests/test_task_run_store.py` and `tests/test_head_agent_durable_tasks.py`.
+
+**Still open in the task-engine phase:** cooperative cancellation token propagation, persistent run-level summaries, restartable DAG scheduler, parallel workers, worker leases/heartbeats/fencing, durable executor input/output checkpoints, automatic retry policy, and exact-head CI verification. Store primitives and HeadAgent wiring are not a claim of full distributed orchestration.

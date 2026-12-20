@@ -37,7 +37,7 @@ class SandboxConfig:
             raise ValueError("sandbox image must be pinned by an immutable sha256 digest")
         if not isinstance(self.memory_limit, str) or not re.fullmatch(r"[1-9][0-9]*(?:[kKmMgG])?", self.memory_limit):
             raise ValueError("memory_limit must be a positive Docker memory quantity")
-        if not isinstance(self.cpu_limit, str) or not re.fullmatch(r"[0-9]+(?:\\.[0-9]+)?", self.cpu_limit) or float(self.cpu_limit) <= 0:
+        if not isinstance(self.cpu_limit, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", self.cpu_limit) or float(self.cpu_limit) <= 0:
             raise ValueError("cpu_limit must be a positive CPU quantity")
         for name in ("pids_limit", "timeout_seconds", "tmpfs_bytes",
                      "max_workspace_bytes", "max_output_bytes"):

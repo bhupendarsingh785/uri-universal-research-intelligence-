@@ -14,9 +14,9 @@ def test_structured_planner_creates_open_domain_task_graph():
         seen["schema"] = schema
         return {"tasks": [
             {"task_id": "a", "goal": "Research quantum gravity", "capability": "quantum_gravity",
-             "action_class": "research", "depends_on": [], "context": [["depth", "expert"]]},
+             "action_class": "research", "depends_on": [], "context": [{"key": "depth", "value": "expert"}]},
             {"task_id": "b", "goal": "Synthesize evidence", "capability": "evidence_synthesis",
-             "action_class": "research", "depends_on": ["a"]},
+             "action_class": "research", "depends_on": ["a"], "context": []},
         ]}
     planner = StructuredPlanner(complete)
     tasks = planner("  Explore quantum gravity  ")
@@ -33,7 +33,7 @@ def test_structured_planner_rejects_extra_fields_and_invalid_action():
         planner("goal")
     planner = StructuredPlanner(lambda *_: {"tasks": [{
         "task_id": "a", "goal": "x", "capability": "x",
-        "action_class": "unknown", "depends_on": [],
+        "action_class": "unknown", "depends_on": [], "context": [],
     }]})
     with pytest.raises(ValueError, match="action_class"):
         planner("goal")
@@ -42,15 +42,15 @@ def test_structured_planner_rejects_extra_fields_and_invalid_action():
 def test_structured_planner_rejects_unbounded_and_cyclic_plans():
     planner = StructuredPlanner(lambda *_: {"tasks": [
         {"task_id": str(i), "goal": "x", "capability": "x",
-         "action_class": "research", "depends_on": []} for i in range(3)
+         "action_class": "research", "depends_on": [], "context": []} for i in range(3)
     ]}, max_tasks=2)
     with pytest.raises(ValueError, match="bounded"):
         planner("goal")
     planner = StructuredPlanner(lambda *_: {"tasks": [
         {"task_id": "a", "goal": "a", "capability": "x",
-         "action_class": "research", "depends_on": ["b"]},
+         "action_class": "research", "depends_on": ["b"], "context": []},
         {"task_id": "b", "goal": "b", "capability": "x",
-         "action_class": "research", "depends_on": ["a"]},
+         "action_class": "research", "depends_on": ["a"], "context": []},
     ]})
     with pytest.raises(ValueError, match="cycle"):
         planner("goal")
@@ -63,7 +63,7 @@ def test_structured_planner_can_drive_head_agent():
         registry=registry, factory=factory,
         planner=StructuredPlanner(lambda *_: {"tasks": [{
             "task_id": "task-1", "goal": "research a topic", "capability": "any_new_domain",
-            "action_class": "research", "depends_on": [],
+            "action_class": "research", "depends_on": [], "context": [],
         }]}),
     )
     head.create_specialist(AgentSpec("Generalist", "Any domain", ("any_new_domain",)))

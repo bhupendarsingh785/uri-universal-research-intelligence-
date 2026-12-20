@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -34,10 +35,10 @@ class SandboxConfig:
     def __post_init__(self) -> None:
         if not isinstance(self.image, str) or not re.search(r"@sha256:[0-9a-f]{64}$", self.image):
             raise ValueError("sandbox image must be pinned by an immutable sha256 digest")
-        for name in ("memory_limit", "cpu_limit"):
-            value = getattr(self, name)
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"{name} must be a non-empty Docker resource limit")
+        if not isinstance(self.memory_limit, str) or not re.fullmatch(r"[1-9][0-9]*(?:[kKmMgG])?", self.memory_limit):
+            raise ValueError("memory_limit must be a positive Docker memory quantity")
+        if not isinstance(self.cpu_limit, str) or not re.fullmatch(r"[0-9]+(?:\\.[0-9]+)?", self.cpu_limit) or float(self.cpu_limit) <= 0:
+            raise ValueError("cpu_limit must be a positive CPU quantity")
         for name in ("pids_limit", "timeout_seconds", "tmpfs_bytes",
                      "max_workspace_bytes", "max_output_bytes"):
             value = getattr(self, name)
@@ -116,12 +117,20 @@ class DockerSandboxRunner:
         temporary_root = Path(tempfile.mkdtemp(prefix="uri-sandbox-"))
         copied_workspace = temporary_root / "workspace"
         try:
-            shutil.copytree(source, copied_workspace, symlinks=False)
+            shutil.copytree(source, copied_workspace, symlinks=True)
+            self._workspace_size(copied_workspace)
+            for path in (copied_workspace, *copied_workspace.rglob("*")):
+                if path.is_symlink():
+                    raise ValueError("sandbox workspace must not contain symlinks")
+                if path.is_dir():
+                    path.chmod(0o755)
+                elif path.is_file():
+                    path.chmod(0o644)
             name = f"uri-sandbox-{uuid4().hex}"
             args = [
                 docker, "run", "--rm", "--pull=never", "--name", name,
                 "--network=none", "--read-only", "--cap-drop=ALL",
-                "--security-opt=no-new-privileges", "--security-opt=seccomp=default",
+                "--security-opt=no-new-privileges",
                 "--pids-limit", str(self.config.pids_limit),
                 "--memory", self.config.memory_limit, "--cpus", self.config.cpu_limit,
                 "--user", "65532:65532",

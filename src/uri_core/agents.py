@@ -1,0 +1,275 @@
+"""Provider-agnostic Head Agent and specialist-agent lifecycle primitives.
+
+The module supplies a deterministic control plane, not an LLM. Intelligence is
+provided by injected planner/executor adapters; policy, lifecycle, audit and
+verification remain in URI and are therefore model-provider independent.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+from threading import RLock
+from typing import Callable, Iterable, Protocol
+from uuid import uuid4
+
+
+class AgentState(str, Enum):
+    READY = "ready"
+    RUNNING = "running"
+    DISABLED = "disabled"
+    FAILED = "failed"
+
+
+class Capability(str, Enum):
+    RESEARCH = "research"
+    ANALYSIS = "analysis"
+    CODING = "coding"
+    TESTING = "testing"
+    DATA = "data"
+    SECURITY = "security"
+    CREATION = "creation"
+    SYSTEM_MAINTENANCE = "system_maintenance"
+    CUSTOM = "custom"
+
+
+class ActionClass(str, Enum):
+    READ = "read"
+    RESEARCH = "research"
+    CREATE_ARTIFACT = "create_artifact"
+    MODIFY_SYSTEM = "modify_system"
+    EXTERNAL_SIDE_EFFECT = "external_side_effect"
+    DESTRUCTIVE = "destructive"
+
+
+@dataclass(frozen=True, slots=True)
+class AgentSpec:
+    """A specialist definition. Capabilities are extensible strings, not a fixed menu."""
+
+    name: str
+    purpose: str
+    capabilities: tuple[str, ...]
+    version: str = "1.0.0"
+    tools: tuple[str, ...] = ()
+    max_concurrent_tasks: int = 1
+
+    def __post_init__(self) -> None:
+        for field_name in ("name", "purpose", "version"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{field_name} must be a non-empty string")
+            object.__setattr__(self, field_name, value.strip())
+        for field_name in ("capabilities", "tools"):
+            values = getattr(self, field_name)
+            if not isinstance(values, tuple) or any(
+                not isinstance(item, str) or not item.strip() for item in values
+            ):
+                raise TypeError(f"{field_name} must be a tuple of non-empty strings")
+            cleaned = tuple(dict.fromkeys(item.strip() for item in values))
+            object.__setattr__(self, field_name, cleaned)
+        if not self.capabilities:
+            raise ValueError("an agent must declare at least one capability")
+        if (
+            isinstance(self.max_concurrent_tasks, bool)
+            or not isinstance(self.max_concurrent_tasks, int)
+            or self.max_concurrent_tasks < 1
+        ):
+            raise ValueError("max_concurrent_tasks must be a positive integer")
+
+
+@dataclass(frozen=True, slots=True)
+class AgentTask:
+    goal: str
+    capability: str
+    action_class: ActionClass = ActionClass.RESEARCH
+    context: tuple[tuple[str, str], ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.goal, str) or not self.goal.strip():
+            raise ValueError("task goal must be a non-empty string")
+        if not isinstance(self.capability, str) or not self.capability.strip():
+            raise ValueError("task capability must be a non-empty string")
+        if not isinstance(self.action_class, ActionClass):
+            raise TypeError("action_class must be an ActionClass")
+        object.__setattr__(self, "goal", self.goal.strip())
+        object.__setattr__(self, "capability", self.capability.strip())
+
+
+@dataclass(frozen=True, slots=True)
+class AgentResult:
+    agent_id: str
+    task_goal: str
+    success: bool
+    output: object = None
+    error: str | None = None
+
+
+@dataclass(slots=True)
+class AgentRecord:
+    agent_id: str
+    spec: AgentSpec
+    executor: Callable[[AgentTask], object] = field(repr=False)
+    state: AgentState = AgentState.READY
+    completed_tasks: int = 0
+    failed_tasks: int = 0
+
+
+class AgentRegistry:
+    """Thread-safe in-memory registry; persistence adapter can be added separately."""
+
+    def __init__(self) -> None:
+        self._records: dict[str, AgentRecord] = {}
+        self._lock = RLock()
+
+    def register(self, spec: AgentSpec, executor: Callable[[AgentTask], object]) -> AgentRecord:
+        if not isinstance(spec, AgentSpec) or not callable(executor):
+            raise TypeError("register requires an AgentSpec and callable executor")
+        with self._lock:
+            if any(r.spec.name.casefold() == spec.name.casefold() for r in self._records.values()):
+                raise ValueError(f"agent name already registered: {spec.name}")
+            record = AgentRecord(agent_id=str(uuid4()), spec=spec, executor=executor)
+            self._records[record.agent_id] = record
+            return record
+
+    def get(self, agent_id: str) -> AgentRecord:
+        with self._lock:
+            try:
+                return self._records[agent_id]
+            except KeyError as exc:
+                raise KeyError(f"unknown agent: {agent_id}") from exc
+
+    def find_capable(self, capability: str) -> tuple[AgentRecord, ...]:
+        key = capability.casefold()
+        with self._lock:
+            return tuple(
+                record for record in self._records.values()
+                if record.state is AgentState.READY
+                and any(item.casefold() == key for item in record.spec.capabilities)
+            )
+
+    def set_state(self, agent_id: str, state: AgentState) -> None:
+        if not isinstance(state, AgentState):
+            raise TypeError("state must be an AgentState")
+        with self._lock:
+            self.get(agent_id).state = state
+
+    def snapshot(self) -> tuple[tuple[str, str, str, int, int], ...]:
+        with self._lock:
+            return tuple(
+                (r.agent_id, r.spec.name, r.state.value, r.completed_tasks, r.failed_tasks)
+                for r in self._records.values()
+            )
+
+
+class AgentFactory:
+    """Creates agents from arbitrary domain specs through an injected executor builder."""
+
+    def __init__(
+        self,
+        registry: AgentRegistry,
+        executor_builder: Callable[[AgentSpec], Callable[[AgentTask], object]],
+    ) -> None:
+        if not isinstance(registry, AgentRegistry) or not callable(executor_builder):
+            raise TypeError("factory requires an AgentRegistry and executor builder")
+        self.registry = registry
+        self.executor_builder = executor_builder
+
+    def create(self, spec: AgentSpec) -> AgentRecord:
+        executor = self.executor_builder(spec)
+        if not callable(executor):
+            raise TypeError("executor_builder must return a callable")
+        return self.registry.register(spec, executor)
+
+
+class Planner(Protocol):
+    def __call__(self, goal: str) -> Iterable[AgentTask]: ...
+
+
+class ApprovalRequired(PermissionError):
+    """Raised when a system-changing task has not received explicit approval."""
+
+
+class HeadAgent:
+    """Coordinates planning, specialist creation, delegation, audit and verification.
+
+    The Head Agent can plan tasks for any capability. It does not impose a domain
+    allow-list. High-impact action classes require an approval callback before
+    execution; this protects the system without limiting research or creation.
+    """
+
+    _APPROVAL_CLASSES = frozenset({
+        ActionClass.MODIFY_SYSTEM,
+        ActionClass.EXTERNAL_SIDE_EFFECT,
+        ActionClass.DESTRUCTIVE,
+    })
+
+    def __init__(
+        self,
+        *,
+        registry: AgentRegistry,
+        factory: AgentFactory,
+        planner: Planner,
+        approval_callback: Callable[[AgentTask], bool] | None = None,
+        verifier: Callable[[AgentTask, object], bool] | None = None,
+        max_tasks_per_run: int = 64,
+    ) -> None:
+        if not isinstance(registry, AgentRegistry) or not isinstance(factory, AgentFactory):
+            raise TypeError("HeadAgent requires an AgentRegistry and AgentFactory")
+        if factory.registry is not registry:
+            raise ValueError("factory and HeadAgent must share the same registry")
+        if not callable(planner):
+            raise TypeError("planner must be callable")
+        if approval_callback is not None and not callable(approval_callback):
+            raise TypeError("approval_callback must be callable or None")
+        if verifier is not None and not callable(verifier):
+            raise TypeError("verifier must be callable or None")
+        if isinstance(max_tasks_per_run, bool) or not isinstance(max_tasks_per_run, int) or max_tasks_per_run < 1:
+            raise ValueError("max_tasks_per_run must be a positive integer")
+        self.registry = registry
+        self.factory = factory
+        self.planner = planner
+        self.approval_callback = approval_callback
+        self.verifier = verifier
+        self.max_tasks_per_run = max_tasks_per_run
+        self.audit_log: list[tuple[str, str, str]] = []
+
+    def create_specialist(self, spec: AgentSpec) -> AgentRecord:
+        record = self.factory.create(spec)
+        self.audit_log.append(("agent_created", record.agent_id, spec.name))
+        return record
+
+    def execute(self, goal: str) -> tuple[AgentResult, ...]:
+        if not isinstance(goal, str) or not goal.strip():
+            raise ValueError("goal must be a non-empty string")
+        tasks = tuple(self.planner(goal.strip()))
+        if len(tasks) > self.max_tasks_per_run:
+            raise ValueError("planner exceeded max_tasks_per_run")
+        if any(not isinstance(task, AgentTask) for task in tasks):
+            raise TypeError("planner must return only AgentTask values")
+        results: list[AgentResult] = []
+        for task in tasks:
+            if task.action_class in self._APPROVAL_CLASSES:
+                if self.approval_callback is None or not self.approval_callback(task):
+                    self.audit_log.append(("approval_denied", task.capability, task.goal))
+                    raise ApprovalRequired(f"approval required for {task.action_class.value}")
+            candidates = self.registry.find_capable(task.capability)
+            if not candidates:
+                self.audit_log.append(("agent_missing", task.capability, task.goal))
+                results.append(AgentResult("", task.goal, False, error="no ready specialist"))
+                continue
+            record = candidates[0]
+            self.registry.set_state(record.agent_id, AgentState.RUNNING)
+            self.audit_log.append(("task_started", record.agent_id, task.goal))
+            try:
+                output = record.executor(task)
+                if self.verifier is not None and not self.verifier(task, output):
+                    raise ValueError("task output failed verification")
+                record.completed_tasks += 1
+                results.append(AgentResult(record.agent_id, task.goal, True, output=output))
+                self.audit_log.append(("task_verified", record.agent_id, task.goal))
+                self.registry.set_state(record.agent_id, AgentState.READY)
+            except Exception as exc:
+                record.failed_tasks += 1
+                self.registry.set_state(record.agent_id, AgentState.FAILED)
+                results.append(AgentResult(record.agent_id, task.goal, False, error=str(exc)))
+                self.audit_log.append(("task_failed", record.agent_id, task.goal))
+        return tuple(results)

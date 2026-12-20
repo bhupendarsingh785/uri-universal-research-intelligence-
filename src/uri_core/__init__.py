@@ -26,7 +26,7 @@ from .health import HealthMonitor, HealthObservation, HealthReport, HealthResult
 from .openai_adapter import ModelProviderError, OpenAIResponsesClient
 from .head_runtime import HeadAgentRuntime, create_head_agent_runtime
 from .synthesis import ClaimRegistry, ClaimType, EvidenceRelation, VerificationStatus
-from .language_dsl import LANGUAGE_GRAMMAR, LANGUAGE_NAME, LANGUAGE_VERSION, LanguageSyntaxError, compile_research_plan, tokenize
+from .language_dsl import LANGUAGE_GRAMMAR, LANGUAGE_NAME, LANGUAGE_VERSION, LanguageSyntaxError, compile_research_plan, execute_research_plan_dsl, tokenize
 
 __all__ = [
     "EvidenceRecord",
@@ -104,5 +104,6 @@ __all__ = [
     "LANGUAGE_VERSION",
     "LanguageSyntaxError",
     "compile_research_plan",
+    "execute_research_plan_dsl",
     "tokenize",
 ]

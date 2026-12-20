@@ -345,3 +345,26 @@ A feature is done only when:
 - No secrets, unauthorized data, hidden test skips or false completion claims remain.
 
 A phase is not a promise that all future phases are finished. The roadmap is complete as a planning artifact; product implementation advances phase by phase with evidence.
+
+## 15. Source policy registry implementation update
+
+A first fail-closed, auditable SQLite source-policy registry is now implemented in src/uri_core/source_policy.py and documented in docs/SOURCE_POLICY_REGISTRY.md.
+
+Implemented behavior:
+- Explicit exact-host policies with provider identity, HTTPS terms URL, review time, expiry, reviewer, approved/denied decision, scoped actions (metadata, full_text, dataset), permission basis, attribution obligation, and separately stored provider-reported license claim.
+- Exact-host + HTTPS + standard-port evaluation. Missing, denied, future-dated, expired, or action-mismatched policy decisions fail closed.
+- Revocation disables the active policy and appends a revocation event; event history is queryable.
+- Optional TextSourceFetcher integration checks the selected action before network access. Existing callers remain backward compatible when no registry is injected; production deployment MUST inject the registry and MUST NOT rely on the legacy terms-reviewed-host set alone.
+- Regression coverage includes exact-host boundaries, action scope, expiry, denial, revocation, malformed URLs, repeated connection lifecycle, and acquisition-before-network enforcement.
+
+Important limitations / next gates:
+- This is not legal advice, an automated license parser, or a proof of rights. Provider license labels remain untrusted claims.
+- Registry enforcement is currently opt-in for compatibility. Before production, wire a mandatory registry into every acquisition entry point and remove/disable bypass paths.
+- Multi-user identity, signed approvals, dual-control review, policy migration, external audit export, and egress firewall enforcement remain unimplemented.
+- CI and live deployment validation must be read for the exact current branch head; no test result is inferred from an earlier commit.
+
+## 16. Security research notes
+
+The SSRF design follows OWASP guidance: exact normalized host allow-listing, validate every A/AAAA answer, reject special-purpose/multicast ranges (including IPv4-mapped IPv6 and NAT64 translation prefixes), connect to the validated sockaddr without a second DNS lookup, preserve original hostname for TLS SNI/certificate checks, refuse redirects, and apply the same policy to retries/fallbacks. Network egress restrictions are a separate defense-in-depth requirement. Resolver timeout/SERVFAIL/NXDOMAIN and NODATA handling must be operationally distinguished; one absent address family is not necessarily an error if the other returns valid addresses. See OWASP SSRF Prevention Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html.
+
+OpenAlex is a candidate future connector, not yet implemented. Its current API documentation describes credit-based limits, request-rate limits, a polite pool, and free API-key options; connector design must use runtime rate-limit headers, bounded pagination, a shared per-key budget, and no key rotation to evade limits. See https://help.openalex.org/api/authentication/ and https://github.com/ourresearch/openalex-docs/blob/main/how-to-use-the-api/rate-limits-and-authentication.md.

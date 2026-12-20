@@ -375,7 +375,7 @@ class HeadAgent:
         task_records = {}
         if self.registry.store is not None:
             for index, task in enumerate(tasks):
-                stable_task_id = task.task_id or f"task-{index + 1:04d}"
+                stable_task_id = task.task_id or f"__uri_internal_task_{index + 1:04d}"
                 task_records[stable_task_id] = self.registry.store.create_task_run(
                     run_id=run_id, task_id=stable_task_id, goal=task.goal,
                     capability=task.capability, action_class=task.action_class.value,

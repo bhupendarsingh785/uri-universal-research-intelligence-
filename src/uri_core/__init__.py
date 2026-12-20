@@ -16,7 +16,7 @@ from .discovery import (
 from .source_policy import SourceAction, ReviewDecision, SourcePolicyRecord, SourcePolicyRegistry
 from .rate_limit import SQLiteRateLimiter
 from .discovery_gateway import DiscoveryGateway, create_policy_enforced_discovery
-from .agents import (ActionClass, AgentFactory, AgentRecord, AgentRegistry, AgentResult, AgentSpec, AgentState, AgentTask, ApprovalRequired, Capability, HeadAgent)
+from .agents import (ActionClass, AgentFactory, AgentRecord, AgentRegistry, AgentResult, AgentSpec, AgentState, AgentTask, ApprovalRequired, Capability, HeadAgent, TaskCancellationToken, TaskCancelled)
 from .agent_store import SQLiteAgentStore
 from .agent_tools import ToolDefinition, ToolRegistry
 from .model_planner import StructuredPlanner, TASK_PLAN_SCHEMA
@@ -75,6 +75,8 @@ __all__ = [
     "ApprovalRequired",
     "Capability",
     "HeadAgent",
+    "TaskCancellationToken",
+    "TaskCancelled",
     "SQLiteAgentStore",
     "ToolDefinition",
     "ToolRegistry",

@@ -48,7 +48,29 @@ def create_head_agent_runtime(
     store = SQLiteAgentStore(database)
     registry = AgentRegistry(store)
     tools = ToolRegistry(registry, approval_callback=approval_callback)
-    factory = AgentFactory(registry, executor_builder)
+
+    def default_executor_builder(spec):
+        def execute(task):
+            context = dict(task.context)
+            tool_name = context.pop("tool", None)
+            arguments_json = context.pop("arguments_json", "{}")
+            if context:
+                raise ValueError("tool task context contains unsupported fields")
+            if not isinstance(tool_name, str) or not tool_name:
+                raise ValueError("tool task must declare a registered tool name")
+            if not isinstance(arguments_json, str):
+                raise ValueError("tool arguments_json must be a string")
+            try:
+                arguments = json.loads(arguments_json)
+            except json.JSONDecodeError as exc:
+                raise ValueError("tool arguments_json is invalid JSON") from exc
+            if not isinstance(arguments, dict):
+                raise ValueError("tool arguments_json must decode to an object")
+            agent = registry.get_by_name(spec.name)
+            return tools.invoke(agent.agent_id, tool_name, **arguments)
+        return execute
+
+    factory = AgentFactory(registry, executor_builder or default_executor_builder)
     model_client = OpenAIResponsesClient(model=model, api_key_env=api_key_env)
     planner = StructuredPlanner(model_client, max_tasks=max_tasks_per_run)
     creator = StructuredAgentCreator(model_client, factory, tools.names)

@@ -1,0 +1,68 @@
+# URI PR #9 — Independent Repository Audit (2026-12-20)
+
+**Audited ref:** `uri/head-agent-orchestration-v1`  
+**Audited commit before this report:** `8785cd375ef8d5d8647732862de66e8e825ac275`  
+**PR:** #9 — open, draft, not merged  
+**Audit method:** GitHub PR metadata/diff, complete changed-file list, source/document inspection, exact-head GitHub Actions run and job logs.
+
+## 1. Verified repository and CI state
+
+- PR #9 targets `main` and is still a draft. No merge, deployment, or protected-branch mutation was performed.
+- The PR changes 44 files: 27 source/package files and 17 documentation/test files (including 14 test modules; see GitHub changed-file list).
+- Exact-head GitHub Actions run `50601970691` completed successfully.
+- Python 3.11: 292 collected, 292 passed.
+- Python 3.12: 292 collected, 292 passed.
+- Python 3.13: 292 collected, 292 passed.
+- All three jobs completed their checkout, Python setup, dependency installation, and pytest steps successfully.
+- Runner logs also show a Node.js 20 deprecation warning for `actions/checkout@v4` and `actions/setup-python@v5`, and a Node `url.parse()` deprecation warning from the action runtime. These are warnings, not Python test failures.
+- This CI workflow runs pytest only. It does not currently establish lint/type-check, dependency vulnerability, secret scanning, SBOM, coverage thresholds, performance, adversarial security, live-provider, deployment, or full end-to-end acceptance.
+
+## 2. Implemented and evidenced in this PR
+
+| Area | Current implementation | Boundary / not implied |
+|---|---|---|
+| Head Agent | Structured planner, specialist selection/delegation, dependency-aware task ordering, cycle/missing-dependency checks, failed-dependency propagation, output verification, health inspection and maintenance planning | Sequential execution; no autonomous background operations |
+| Agent Factory | Model-designed specialist contracts; arbitrary capability strings; trusted executor builder | Model output cannot create executable handlers or expand trusted tools |
+| Model adapter | OpenAI Responses structured-output adapter with bounded requests, timeout, redirect refusal and refusal/incomplete handling | Requires deployment model ID/key; no provider fallback/router or model training |
+| Agent registry | SQLite persistence for definitions, task counters and audit events; executor rebinding after restart | Local SQLite; no distributed/multi-tenant registry |
+| Agent memory | Scoped, versioned append-only memory with provenance, trust labels, expiry and tombstones | Local SQLite; not encrypted or a full knowledge graph |
+| Tool governance | Exact-name trusted catalogue, per-agent allow-list, validators, invocation audit and approval classes | Tool catalogue must be registered by trusted application code |
+| Health | Pluggable probes and maintenance planning | No scheduled monitor, alerting or background repair loop |
+| Sandbox | Opt-in digest-pinned Docker runner, network disabled, non-root, no capabilities, read-only root, resource/time/output limits and approval-gated promotion | Not integrated into automated self-repair/release; host hardening and adversarial escape testing remain |
+| Evidence | Immutable evidence versions and SHA-256 fingerprints; claim/evidence links, quote spans, verification history and contradiction records | Verification status records reviewer/agent decisions; it is not semantic proof |
+| Scientific ingestion | Bounded CSV/TSV/JSON/XML/ZIP ingestion and manifest/checksum behavior; PDF signature gate | Not a full scientific-format catalogue or production parser-isolation service |
+| Language workbench | Research Plan DSL v0.1 lexer/parser, diagnostics, bounded input and validated plan compilation/execution through injected policy-aware runner | Declarative DSL only; not a general-purpose language/compiler |
+| Research runtime | Policy-enforced acquisition composition, discovery adapters and optional shared SQLite rate limiter | Retry-After/circuit-breaker/budget system, pagination and broad live connector validation remain incomplete |
+
+## 3. Audit discrepancies and quality gaps
+
+1. **Stale status inventory:** `docs/IMPLEMENTED_CAPABILITIES_AND_STATUS.md` still identifies an older snapshot branch/commit (`uri/research-plan-contract` / `d4384ca...`) and describes the earlier, smaller module/test inventory. It is not a reliable status report for this PR head and must be reconciled before release.
+2. **PR summary test count:** The PR body stated 291 tests; exact-head logs show 292 on each supported Python version. Update the summary to 292.
+3. **CI scope:** The green matrix verifies the pytest suite only. It must not be represented as production/security acceptance.
+4. **Task durability gap:** Agent definitions, memory and audit events persist, but the task DAG itself is sequential and does not yet have durable per-task checkpoints, cancellation, retry/idempotency or restart recovery.
+5. **Autonomy gap:** Health inspection and maintenance planning exist, but there is no scheduled health service or safe end-to-end self-repair/upgrade/promotion/rollback workflow.
+6. **Model intelligence gap:** The adapter is real code, but a configured live model deployment, provider routing/fallback, quality evaluation and cost/budget enforcement have not been evidenced by this CI run.
+7. **Security/operations gap:** Sandbox unit tests do not prove container-host hardening or escape resistance. Backup integrity checks do not replace off-site encrypted backups and tested restore drills.
+8. **Research/evidence gap:** Claim records and exact citations are implemented, but semantic entailment, source independence, automated contradiction discovery, hybrid/vector retrieval and reranking remain outstanding.
+9. **Language/creation gap:** DSL v0.1 is a useful first executable slice; REQ-LANG-001..014 and the broader learning/creation acceptance criteria remain in progress.
+10. **CI maintenance:** GitHub runner logs warn that checkout/setup-python v4/v5 use Node 20 and are being forced onto Node 24. Review action versions and compatibility before the runner removes the compatibility path.
+
+## 4. Next engineering sequence
+
+The next work should be additive and requirement-traceable, in this order:
+
+1. Reconcile the stale implementation inventory and publish a current requirement-to-code-to-test-to-CI matrix.
+2. Implement durable task-run records and checkpoints (task IDs, dependency state, attempts, timestamps, bounded outputs/errors, idempotency key, cancellation state, and audit linkage), with SQLite migrations and restart/recovery tests.
+3. Add bounded retry policy and explicit idempotency semantics; never retry non-idempotent external side effects automatically.
+4. Add task cancellation and resumability, preserving failed/blocked states and dependency propagation.
+5. Add CI quality gates (lint/static checks, dependency/security checks, coverage reporting) without skipping or weakening tests.
+6. Add integration and adversarial tests for the unified runtime, tool permissions, memory poisoning, prompt injection, sandbox boundaries, and source-policy enforcement.
+7. Only then connect task recovery to automated maintenance proposals and an approval-gated self-repair pipeline.
+
+## 5. Acceptance and governance
+
+- Keep this PR unmerged and draft until the user approves merge.
+- Preserve all existing requirements and tests. Do not import ASTRA or Toonistaan constraints into URI.
+- Keep research freedom broad while maintaining source rights, policy, resource and security boundaries.
+- Every new capability must have a requirement ID, implementation, negative tests, migration/rollback plan where applicable, and exact-head CI evidence.
+- Do not claim model training, autonomous self-repair, production readiness, or zero defects without corresponding reproducible evidence.

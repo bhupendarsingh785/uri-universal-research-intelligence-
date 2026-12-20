@@ -99,6 +99,12 @@ class SourcePolicyRegistry:
                 );
                 CREATE INDEX IF NOT EXISTS idx_policy_host_time
                     ON source_policy_events(json_extract(payload_json, '$.host'), event_at);
+                CREATE TRIGGER IF NOT EXISTS source_policy_events_no_update
+                    BEFORE UPDATE ON source_policy_events
+                    BEGIN SELECT RAISE(ABORT, 'source policy event history is append-only'); END;
+                CREATE TRIGGER IF NOT EXISTS source_policy_events_no_delete
+                    BEFORE DELETE ON source_policy_events
+                    BEGIN SELECT RAISE(ABORT, 'source policy event history is append-only'); END;
                 CREATE TABLE IF NOT EXISTS source_policy_current (
                     policy_id TEXT PRIMARY KEY,
                     host TEXT NOT NULL,
@@ -149,6 +155,20 @@ class SourcePolicyRegistry:
         now = self._iso(datetime.now(timezone.utc))
         payload = json.dumps(self._payload(record), sort_keys=True)
         with self._connect() as db:
+            previous = db.execute(
+                "SELECT policy_id FROM source_policy_current WHERE host=? AND active=1",
+                (record.host,),
+            ).fetchall()
+            for prior in previous:
+                prior_id = prior["policy_id"]
+                db.execute(
+                    "UPDATE source_policy_current SET active=0 WHERE policy_id=?", (prior_id,)
+                )
+                db.execute(
+                    "INSERT INTO source_policy_events(policy_id,event_type,event_at,payload_json) "
+                    "VALUES (?, 'superseded', ?, ?)",
+                    (prior_id, now, json.dumps({"superseded_by": policy_id})),
+                )
             db.execute(
                 "INSERT INTO source_policy_current VALUES (?, ?, 1, ?, ?)",
                 (policy_id, record.host, payload, now),

@@ -80,3 +80,27 @@ def test_in_memory_database_keeps_anchor_alive_with_short_lived_connections():
             retrieved_at=NOW,
         )
     assert target.attempt_count() == 5
+
+
+def test_schema_migration_baseline_is_recorded_once(tmp_path):
+    target = store(tmp_path)
+    with target._connect() as db:
+        versions = [row["version"] for row in db.execute(
+            "SELECT version FROM schema_migrations ORDER BY version"
+        )]
+    assert versions == [1, 2, 3]
+    # Reopening must be idempotent and must not create duplicate migration rows.
+    reopened = SQLiteEvidenceStore(target.database)
+    with reopened._connect() as db:
+        versions = [row["version"] for row in db.execute(
+            "SELECT version FROM schema_migrations ORDER BY version"
+        )]
+    assert versions == [1, 2, 3]
+
+
+def test_store_rejects_database_from_newer_schema_version(tmp_path):
+    target = store(tmp_path)
+    with target._connect() as db:
+        db.execute("INSERT INTO schema_migrations(version) VALUES (99)")
+    with pytest.raises(RuntimeError, match="newer than this URI core supports"):
+        SQLiteEvidenceStore(target.database)

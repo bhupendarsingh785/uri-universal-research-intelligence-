@@ -1,3 +1,7 @@
+> **Historical snapshot warning (2026-12-20):** This traceability table predates the Head Agent, durable worker, model-routing, semantic evidence and governed repair increments. Its old CI-pending statements are not current. Use [URI_CURRENT_REQUIREMENT_TRACEABILITY_2026-12-20.md](URI_CURRENT_REQUIREMENT_TRACEABILITY_2026-12-20.md) for the current candidate-branch mapping and verification evidence. The original content below is retained as history.
+
+---
+
 # Requirement Traceability — baseline
 
 This table maps the first implemented vertical slice to the current master requirements. Status is deliberately conservative: code has been committed, but the test suite has not yet been observed passing in CI.
@@ -58,3 +62,16 @@ Web crawling/connectors, robots and license policy enforcement, full dataset dow
 
 
 | REQ-DISCOVERY-RATE-001 | Cross-worker provider request pacing using a shared durable reservation store | Scholarly source discovery; provider-specific current policy configuration | `uri_core.rate_limit.SQLiteRateLimiter`; optional injection into Crossref, arXiv, Europe PMC, OpenAlex and PubMed adapters | `tests/test_rate_limit.py`; PubMed two-request integration and invalid-limiter tests in `tests/test_discovery.py` | Implemented; exact-head CI pending. Proactive pacing only; shared Retry-After cooldown, 429 retry queue, credit budgets and pagination remain open | Commits `d98497e`, `3800300`, `a75bbe3`, `f17d39b`, `baf742a`, `c23e9b3`, `e8b08d2` |
+
+
+| REQ-TASK-001..007 | Durable task records, state machine, idempotency, crash interruption, explicit safe resume and cancellation requests | Master Requirements §18 | `SQLiteAgentStore`: schema v3 `agent_task_runs`; `create_task_run`, `transition_task_run`, `recover_interrupted_task_runs`, `resume_task_run`, `request_task_cancellation` | `tests/test_task_run_store.py`: persistence, idempotency, transition rejection, retry accounting, crash recovery, side-effect replay denial, cancellation, JSON/bounds and filtering | **Verified for durable task ledger, HeadAgent lifecycle integration and cooperative cancellation on commit `09aa0abcd79d6bc57d54b580c0dfba5340beac6a`: 306/306 passed on Python 3.11, 3.12 and 3.13 (run 50603228362). Parallel/restartable DAG scheduling and distributed worker fencing remain open.** | Branch `uri/head-agent-orchestration-v1`; commits `c8fbb66`, `35dd81b` |
+
+
+## Defect log — agent task schema migration expectation
+
+| Defect | Reproduction / expected vs actual | Root cause | Fix | Regression coverage | Retest evidence |
+|---|---|---|---|---|---|
+| DEF-TASK-MIGRATION-ASSERT-001 | First task-engine CI run 50602979349 on Python 3.12: 302 passed, 1 failed. Existing shared-database test expected agent schema migrations `[1, 2]`; actual was `[1, 2, 3]` after the additive task-run migration. | Test expectation had not been updated to include the newly required additive schema v3 migration; runtime migration itself created the expected task-run table. | Updated the assertion to `[1, 2, 3]`; no tests removed or skipped. Fix commit `e855a5a`. | Existing shared agent/evidence DB namespace-isolation test plus the new task-store and HeadAgent durable lifecycle tests. | Resolved by commit `e855a5a`; final task-engine CI run 50603092247 passed on all three versions (305/305 each), including the corrected shared-database migration assertion. |
+
+
+| REQ-TASK-008..009 | HeadAgent persists each planned task and supports explicit restart recovery with original validated input context and dependency checks | Master Requirements §18 | `HeadAgent.execute`, `HeadAgent.resume_task`, SQLite schema v4 `context_json`, `TaskCancellationToken` | `tests/test_head_agent_durable_tasks.py`, `tests/test_head_agent_resume.py`, `tests/test_task_run_store.py` | **Verified:** exact-head CI run 50603420589, 308/308 on Python 3.11/3.12/3.13. Recovery is explicit; unsafe action classes remain denied. | Commit `f14526636d9296ed2c1962f46290e23b714109e9`; task context schema v4 |

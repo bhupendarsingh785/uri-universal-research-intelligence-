@@ -1,56 +1,57 @@
 # URI — Universal Research Intelligence
 
-URI is a planned modular research and engineering platform for source-grounded research, persistent project memory, evidence-based reasoning, specialized agent coordination, software building, controlled task execution, and continuous verification.
+URI is a modular research and engineering platform for source-grounded research, persistent project memory, evidence-based reasoning, specialist-agent coordination, software building, controlled task execution and continuous verification.
 
 ## Engineering commitments
 
 - No prototype or placeholder is presented as a completed feature.
 - No duplicate module is introduced without a documented reason.
-- Every capability must have requirements, acceptance criteria, implementation, tests, and documentation.
-- Every defect must have reproduction steps, root cause, affected component, fix, and regression coverage.
-- Failed tests are never hidden, weakened, or deleted merely to obtain a green result.
-- Security, privacy, provenance, and least-privilege permissions are foundational.
-- Research results must distinguish retrieved evidence, metadata-only records, and model-generated inference.
-- External model/API use and its costs must be explicit and configurable.
+- Every capability must have requirements, acceptance criteria, implementation, tests and documentation.
+- Every defect must have reproduction steps, root cause, affected component/version, fix and regression coverage.
+- Failed tests are never hidden, weakened or deleted merely to obtain a green result.
+- Security, privacy, provenance, source rights and least-privilege permissions are foundational.
+- Research results distinguish retrieved evidence, metadata-only records and model-generated inference.
+- External model/API use and costs are explicit, configurable and bounded.
 
-## Planned capability areas
+## Capability areas
 
 1. Research and source connectors
 2. Persistent memory and knowledge retrieval
 3. Evidence-grounded reasoning and decision records
-4. Specialized agent orchestration
+4. Specialist agent orchestration and durable task execution
 5. Software builder and isolated execution
 6. Permissioned autonomous workflows
-7. Automated testing, evaluation, security, and performance verification
+7. Automated testing, evaluation, security and performance verification
+
+## Current verified engineering snapshot
+
+The current candidate branch is `uri/head-agent-orchestration-v1`, PR [#9](https://github.com/bhupendarsingh785/uri-universal-research-intelligence-/pull/9), currently **open, draft and unmerged**. The latest fully verified code/CI head is `1e62a5401b6400228fc9ac2a5cd16dbcefa625d9`; exact-head CI run [50609297090](https://github.com/bhupendarsingh785/uri-universal-research-intelligence-/actions/runs/50609297090) passed all jobs, including full-history secret scanning, Python 3.11/3.12/3.13, dependency audit/Bandit and PostgreSQL 16 integration. Later commits add documentation/traceability audits; their own exact-head CI is tracked in the current verification-status document.
+
+Implemented candidate capabilities include the Head Agent and specialist delegation, durable task lifecycle and bounded DAG execution, SQLite single-host and PostgreSQL multi-host worker queues with leases/heartbeats/fencing/recovery, OpenAI and Gemini adapters behind a policy-aware model router, immutable evidence/provenance records, semantic claim triage, approval-gated repair/rollback and a production-acceptance preflight.
+
+**Important boundary:** CI success is not production certification. No production hosting target has been selected or deployed. Managed PostgreSQL HA/TLS/backups/failover, live credential-backed model tests, downstream side-effect idempotency, load/partition/penetration/sandbox-escape drills, production observability and disaster-recovery exercises remain environment-level gates. Model weights have not been trained or fine-tuned, and model-assisted evidence triage does not certify scientific truth.
+
+Read [the exact-head verification status](docs/URI_CURRENT_VERIFICATION_STATUS_2026-12-20.md), [current requirement traceability](docs/URI_CURRENT_REQUIREMENT_TRACEABILITY_2026-12-20.md), [open PR consolidation audit](docs/URI_OPEN_PULL_REQUEST_CONSOLIDATION_AUDIT_2026-12-20.md), [guarded self-improvement policy](docs/SELF_IMPROVEMENT_POLICY.md), [production operations and release gates](docs/PRODUCTION_OPERATIONS_AND_RELEASE_GATES.md), [the master requirements](docs/MASTER_REQUIREMENTS.md), and [the master architecture roadmap](docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md). The older `docs/REQUIREMENT_TRACEABILITY.md` is retained as a historical snapshot.
 
 ## Quality lifecycle
 
-For each meaningful change: define acceptance criteria, implement one complete vertical slice, run relevant static checks and tests, inspect failures, fix root causes, add regression tests, rerun affected suites, and document remaining risks.
+For each meaningful change: define acceptance criteria, implement a complete vertical slice, run relevant static checks and tests, inspect failures, fix root causes, add regression tests, rerun affected suites and document remaining risks.
 
-A passing test suite is evidence, not proof that a system has zero defects. URI will report verified scope and known limitations honestly.
+A passing test suite is evidence, not proof that a system has zero defects. URI reports verified scope and known limitations honestly.
 
-## Master architecture and execution map
-
-The complete target architecture, dependency map, research lifecycle, connector catalogue, data model, threat model, testing strategy, phased delivery gates, and risk register are maintained in [`docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md`](docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md). This is a target-state plan; it does not imply that every listed subsystem is implemented.
-
-## Current implementation status
-
-The repository contains an early Python core: validated evidence records, SQLite persistence and metadata search, bounded allow-listed HTTPS text acquisition with DNS/IP pinning, multi-topic fetch coordination, validated research plans, a plan execution bridge, a durable research-attempt ledger, conservative HTML metadata extraction, scholarly metadata discovery (Crossref, arXiv, Europe PMC, OpenAlex), and a source-policy registry with scoped approvals, expiry and revocation. These are implemented code paths, not a complete research product. Production-mandatory policy wiring, network egress isolation, live provider validation, PubMed/HEPData/NASA/NIST/Materials Project connectors, PDF/scientific dataset ingestion, retrieval, evidence synthesis, model training, agent orchestration, user interfaces, and production operations remain incomplete. See `docs/IMPLEMENTED_CAPABILITIES_AND_STATUS.md`, `docs/REQUIREMENT_TRACEABILITY.md`, and `docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md` for verified scope and remaining gates.
-
-
-## First implemented slice
-
-The first working code slice is the Research Evidence Registry in src/uri_core/. It validates source records, preserves acquisition status and provenance metadata, stores records in SQLite, and prevents duplicate normalized source URLs from overwriting earlier records.
-
-Install and test locally:
+## Install and test locally
 
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-The registry is not a web crawler, dataset downloader, model trainer, or complete URI platform. See docs/RESEARCH_EVIDENCE_REGISTRY.md for scope and limitations. CI is configured for Python 3.11–3.13; a CI run must pass before this slice is marked verified.
+Install the optional PostgreSQL driver for multi-host queue integration:
 
-## Source permissions and acquisition safety
+```bash
+python -m pip install -e ".[dev,postgres]"
+```
 
-URI now includes an auditable source-policy registry (docs/SOURCE_POLICY_REGISTRY.md) that separates provider license claims from explicit operator-reviewed permission, scopes approval to metadata/full-text/dataset actions, expires and revokes approvals, and fails closed. Production wiring must make this registry mandatory and apply network egress restrictions; the optional compatibility hook is not production certification.
+## Research and source permissions
+
+The evidence registry and acquisition components preserve provenance and use bounded, allow-listed acquisition. Retrieved material is untrusted input. Source permissions, licenses, terms, data-class approvals and network egress must be configured and enforced for the deployment; a provider's public availability does not itself grant reuse rights.

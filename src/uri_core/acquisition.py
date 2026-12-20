@@ -227,9 +227,14 @@ class TextSourceFetcher:
                 detail="source returned a non-success HTTP status",
             )
         allowed_types = {
-            "text/plain", "text/html", "application/json", "application/xml", "text/xml",
+            "text/plain", "text/html", "application/json", "application/xml",
+            "text/xml", "application/atom+xml", "application/rdf+xml",
+            "application/ld+json",
         }
-        if content_type not in allowed_types:
+        # RFC 6839 structured suffixes include vendor JSON/XML media types.
+        structured_json = content_type.startswith("application/") and content_type.endswith("+json")
+        structured_xml = content_type.startswith("application/") and content_type.endswith("+xml")
+        if content_type not in allowed_types and not structured_json and not structured_xml:
             return AcquisitionResult(
                 url, AcquisitionStatus.UNSUPPORTED_CONTENT_TYPE, http_status, content_type,
             )

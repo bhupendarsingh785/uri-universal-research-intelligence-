@@ -1,3 +1,7 @@
+> **Historical snapshot warning (2026-12-20):** This document describes an older repository snapshot and is not the current branch inventory. Its original snapshot branch/commit and capability tables are retained for audit history only. For the current candidate branch, exact-head CI evidence, implemented capabilities and open limitations, use [URI_CURRENT_VERIFICATION_STATUS_2026-12-20.md](URI_CURRENT_VERIFICATION_STATUS_2026-12-20.md) and [PRODUCTION_OPERATIONS_AND_RELEASE_GATES.md](PRODUCTION_OPERATIONS_AND_RELEASE_GATES.md). Do not use the historical status tables below as present-tense claims.
+
+---
+
 # URI — Implemented Capabilities and Current Engineering Status
 
 **Document type:** Evidence-based implementation inventory  
@@ -482,3 +486,146 @@ Added `PubMedProvider` to `src/uri_core/discovery.py` and exported it from `uri_
 Added `SQLiteRateLimiter`, which atomically reserves per-provider request slots in a file-backed SQLite database using `BEGIN IMMEDIATE`. Multiple workers coordinate when configured with the same database file. All five scholarly adapters accept an optional `rate_limiter` and reserve a slot before each outbound request; PubMed reserves separately for ESearch and ESummary. Intervals are explicitly operator-supplied from current provider policy; no quotas are hard-coded. Tests cover sequential reservations across separate limiter instances, independent provider budgets, invalid configuration, missing providers, zero intervals, public export, PubMed's two-request integration, and rejection of an invalid limiter before network access.
 
 This is proactive pacing, not a complete quota/retry manager. Shared Retry-After cooldown, 429 retry scheduling, provider credit budgets, pagination, live provider validation, and production-wide mandatory injection remain outstanding. A shared SQLite file must have locking semantics suitable for the deployment; arbitrary network filesystems are not assumed safe. CI for this change is pending.
+
+
+## Addendum — Head Agent, persistent agent memory, scoped tools, sandbox, and evidence synthesis (2026-12-20)
+
+**Current implementation branch:** `uri/head-agent-orchestration-v1`  
+**PR:** #9 (open draft; not merged)  
+**Exact-head CI:** run 50600937252 passed 284 tests on each of Python 3.11, 3.12, and 3.13.
+
+Implemented and tested in this branch:
+
+- HeadAgent with structured planner injection, specialist selection/delegation, sequential dependency-aware task graph, cycle/missing-dependency rejection, failed-dependency propagation, output verification, health inspection and maintenance planning.
+- StructuredAgentCreator and AgentFactory for model-designed specialists with arbitrary capability names. Model-generated specifications cannot register executable code or grant tools outside the trusted catalogue.
+- OpenAI Responses API adapter for strict structured output, server-side environment credentials, redirect refusal, bounded request/response and timeout, and refusal/incomplete-response handling. A deployment must supply its model ID and API key; no key is stored in the repository.
+- SQLite-backed agent registry and schema migrations, persisted agent definitions, task counters and audit events. Restarted agents remain disabled until their runtime executor is explicitly rebound.
+- Versioned per-agent/global memory with provenance, trust labels, expiry, default exclusion of untrusted entries, append-only revisions and tombstones.
+- Exact-name ToolRegistry with per-agent allow-lists, input/output validators, invocation failure audit and high-impact action approvals.
+- HealthMonitor and HeadAgent maintenance planning. No automatic scheduled health checks or background repair loop is claimed.
+- Digest-pinned, opt-in DockerSandboxRunner with no network, non-root execution, dropped capabilities, read-only container root, bounded CPU/memory/PIDs/tmpfs/time/output, symlink rejection and explicit artifact-promotion approval. Hardened/rootless host configuration and adversarial escape testing remain deployment requirements.
+- SQLite agent-store atomic backup and integrity verification.
+- Evidence schema migration v2 with immutable evidence versions, SHA-256 snapshot fingerprints and legacy v1 backfill.
+- Evidence schema migration v3 with claim records, exact evidence-version citations/quote spans, verification decisions and contradiction links. Verification labels are recorded decisions, not automatic proof of truth.
+- Master requirements now preserve open-ended research/creation capability and include Head Agent, capability breadth, evidence revision, claim citation, and language-creation requirements.
+
+Not yet implemented or not verified:
+
+- Parallel multi-agent scheduling, restartable DAG scheduling, worker leases/heartbeats/fencing, run-level summaries, background recovery service and automatic retry orchestration. Durable task records, idempotency checks, cancellation, explicit safe resume and HeadAgent restart recovery are now implemented in the follow-on task-engine increments.
+- Multi-tenant encrypted memory, distributed agent registry, signed agent identities, short-lived delegated credentials and full credential revocation.
+- Live model integration with a configured deployment key/model, provider routing/fallback, measured quality/cost evaluation and budget enforcement.
+- Automatic self-repair/upgrade pipeline that connects sandbox validation to protected repository promotion, rollback and release.
+- Scheduled health monitoring, alerts, off-site encrypted backups and restore drills.
+- Semantic claim entailment, source-independence evaluation, automatic contradiction discovery, vector/hybrid retrieval and reranking.
+- Executable Language Creator/compiler/interpreter workbench, advanced scientific formats, full connector catalogue, and full operational release/security/performance gates.
+
+A green unit/CI suite is evidence for the implemented slice only; it does not establish that URI as a whole is complete or defect-free.
+
+
+### URI Research Plan DSL v0.1 — executable first language slice
+
+Added `src/uri_core/language_dsl.py` with lexer, bounded tokenizer, source-positioned diagnostics, JSON string literals, comments, topic/question/source declarations, validated ResearchPlan compilation and `execute_research_plan_dsl` integration with an injected policy-aware ResearchPlanRunner. Tests cover valid plans, escapes, malformed syntax, invalid URLs, missing fields, resource limits and safe execution through the injected fetcher. This is a declarative research-plan DSL, not a general-purpose programming language, compiler, VM, or user-defined grammar generator; REQ-LANG-001..014 remain in progress beyond this first slice.
+
+
+---
+
+## Current PR #9 branch addendum — 2026-12-20
+
+This addendum supersedes the stale snapshot metadata at the top of this document for the active PR branch. The older sections remain historical context and must not be used as a complete inventory of the current branch.
+
+**Active branch:** `uri/head-agent-orchestration-v1`  
+**PR:** #9 (draft, open, not merged)  
+**Current work:** durable task-run ledger, schema migration v3 and recovery primitives.
+
+### Newly implemented in this increment
+
+- SQLite schema migration v3 adds `agent_task_runs` with durable run/task identity, optional idempotency key, agent ownership, goal/capability/action class, dependencies, lifecycle state, attempt count/limit, bounded JSON output, error, cancellation flag and timestamps.
+- Compare-and-set task state transitions reject stale or illegal transitions.
+- Idempotency keys return an existing task only when immutable request fields match; conflicting reuse is rejected.
+- Crash recovery marks running tasks `interrupted`; it does not automatically replay them.
+- Explicit resume is bounded by attempt count and denies external-side-effect/destructive action classes.
+- Cancellation requests are persisted; pending tasks become cancelled, while running tasks are marked for cooperative cancellation.
+- New regression suite: `tests/test_task_run_store.py`.
+
+### Remaining in this task-engine phase
+
+- **HeadAgent integration now added:** every execution run persists task records before work starts, transitions them through running/succeeded/failed/blocked, and returns run/task record IDs in AgentResult. Regression tests cover success, missing specialist failure, dependency blocking and approval denial. Exact-head GitHub Actions run 50603228362 passed: 306/306 on Python 3.11, 3.12 and 3.13 (commit `09aa0abcd79d6bc57d54b580c0dfba5340beac6a`).
+- Running-task cancellation is persisted and a cooperative `TaskCancellationToken` is passed to HeadAgent executors; workers must call `raise_if_cancelled()` at safe interruption points. Regression coverage verifies cancellation persistence, final state, and no failed-task counter increment.
+- Task dependencies are persisted, but restartable DAG scheduling and parallel workers are not implemented.
+- The retry budget is recorded/enforced by the store; no automatic retry policy is enabled.
+- Cross-process worker leases, heartbeats, stale-worker fencing and distributed locking are not implemented.
+- Exact-head CI passed on Python 3.11/3.12/3.13: 306/306 each (run 50603228362; commit `09aa0abcd79d6bc57d54b580c0dfba5340beac6a`).
+
+
+### Durable task recovery — follow-on increment
+
+- Agent schema v4 adds `context_json`; task records now retain the original validated executor context and include it in idempotency identity.
+- `HeadAgent.resume_task(task_run_id)` explicitly requeues an eligible interrupted/failed/blocked task, checks that every dependency has succeeded, restores the original goal/capability/action/context, binds a ready specialist, and executes with cooperative cancellation and output verification.
+- Unsafe system-modifying, external-side-effect and destructive tasks are not automatically resumed.
+- Restart recovery regression test proves the original context is restored and the task completes as attempt 2.
+- Exact-head CI run 50603420589: 308/308 passed on Python 3.11, 3.12 and 3.13.
+
+Still open: parallel DAG execution, worker leases/heartbeats/fencing, run-level summary API, persistent scheduler service, automatic retry policy, and distributed recovery.
+
+
+## Addendum — fenced worker queue and bounded retries (2026-12-20)
+
+Implemented on the active PR branch:
+- Agent-store migration v5 adds worker owner, lease expiry, heartbeat, monotonically increasing fencing token, retry schedule and last error class.
+- SQLiteWorkerQueue claims READ/RESEARCH tasks atomically with BEGIN IMMEDIATE and increments fencing tokens.
+- DAG dependencies are checked before claim; known terminal dependency failures are reconciled into durable blocked states.
+- Heartbeat and completion require current owner, fencing token and unexpired lease.
+- Expired leases requeue only READ/RESEARCH tasks within the attempt budget; other action classes remain interrupted for explicit reconciliation.
+- Bounded exponential retry with optional jitter is limited to explicit transient failure classes and safe action classes.
+- PersistentWorker provides run_once/run_forever polling and heartbeat renewal.
+
+Boundary: this is multi-process, single-host SQLite queueing with local filesystem locking. It is NOT multi-host distributed coordination and is not certified for network filesystems/high-throughput deployment. Fencing protects a downstream side-effect sink only when that sink independently validates the token. Automatic execution remains limited to READ/RESEARCH actions. Multi-host PostgreSQL/Temporal integration, durable service deployment, failover and fault-injection acceptance remain open.
+
+Exact-head CI verification is pending for this addendum.
+
+
+## Addendum — provider routing and semantic evidence assessment (2026-12-20)
+
+- Added provider-neutral ModelRoute/ModelRouter for explicit capability/data-class route policy, priority ordering, transient-only fallback, per-route in-memory circuit breakers and last-success route tracking.
+- OpenAI adapter now marks HTTP 429/5xx and transport failures as retryable; refusals, malformed output and non-retryable HTTP responses do not trigger provider failover.
+- HeadAgent runtime accepts an explicitly injected model_complete callable so planner and specialist-creator requests can use the configured router. Existing OpenAI adapter remains the default.
+- Added SemanticClaimVerifier over immutable evidence-version citations and exact quote spans. It asks a structured judge for supports/contradicts/insufficient, validates referenced link IDs, and requires multiple hostnames before semantic assessment.
+- Crucial boundary: every model semantic assessment is recorded as NEEDS_REVIEW; it cannot automatically mark a claim scientifically verified. Hostname diversity is not proof of publisher or research independence.
+- Model routing circuit state is in-memory. Additional provider adapters, live provider contract tests, cost/token budgets, latency-aware routing, multi-process circuit state and privacy/regional compliance tests remain open.
+- Semantic evaluator is an injected judge adapter; no model training or scientific truth certification is claimed. Human review and source-independence checks remain mandatory.
+- Exact-head CI for these additions is pending.
+
+
+## Addendum — governed repair and production acceptance (2026-12-20)
+
+- Added SelfRepairPipeline: checkpoint copy plus SHA-256 manifest, symlink/path validation, bounded workspace size, sequential digest-pinned sandbox commands, explicit approval callback, promotion callback, rollback callback, and explicit rollback-unavailable/failed states. Original workspace is not mutated.
+- Added ProductionAcceptance: runtime health, agent database integrity, backup/restore, isolated worker lease/heartbeat/fencing smoke test on restored copy, evidence database integrity, model route configuration, and required live-model/sandbox probes. Missing probes are skipped and make release_eligible false.
+- CI now includes compileall, pip consistency, Ruff correctness checks and pip-audit dependency scanning. Exact-head verification pending.
+- This is a gated candidate pipeline and preflight report, not an autonomous deployer. Protected branch merge, target cloud provisioning, real production rollback, multi-host fault injection, load/performance, penetration testing and infrastructure-specific acceptance remain open.
+
+
+## Addendum — PostgreSQL multi-host backend (2026-12-20)
+
+- Added optional `PostgresWorkerQueue` using psycopg v3, PostgreSQL transactions and `FOR UPDATE SKIP LOCKED` for cross-host claims.
+- PostgreSQL task table includes idempotency, DAG dependencies, owner, expiry, heartbeat, monotonically increasing fencing token, retry budget/schedule and append-only worker event log.
+- Claim, heartbeat, completion, retry/failure, dependency reconciliation and lease reaping are database-transactional.
+- Existing `PersistentWorker` lifecycle can use the PostgreSQL queue as a shared multi-host coordination backend.
+- Added optional `postgres` dependency extra and dedicated GitHub Actions PostgreSQL service integration job.
+- Automatic claims/replays remain READ/RESEARCH only. Production database provisioning, TLS/secret management, failover/partition testing, external side-effect fencing and load/latency SLO acceptance remain environment-dependent.
+- Exact-head CI and PostgreSQL service integration are pending.
+
+
+## Addendum — native Gemini adapter (2026-12-20)
+
+- Added Gemini GenerateContent structured JSON adapter using fixed HTTPS endpoint, explicit environment credential, bounded request/response size and timeout.
+- HTTP 429/5xx and transport failures are retryable; safety/recitation blocks and malformed structured output are non-retryable, so the router does not route around safety controls.
+- ModelRouter can combine GeminiGenerateContentClient with OpenAIResponsesClient under explicit capability/data-class route policy and transient-only fallback.
+- Adapter tests use mocked HTTP responses. Live Gemini/OpenAI contract tests, cost/latency budgets, streaming/tool session routing, persistent circuit state and regional compliance acceptance remain open.
+
+
+## Addendum — run-level DAG recovery API (2026-12-20)
+
+- PostgreSQL backend now exposes run-scoped `recover_run(run_id)` and `summarize_run(run_id)`.
+- Recovery reaps expired safe leases for that run, requeues only READ/RESEARCH tasks within attempt budget, blocks descendants of failed/interrupted parents, and returns state counts.
+- Unsafe or exhausted work is quarantined as interrupted; a run reports succeeded only when all persisted tasks succeeded.
+- PostgreSQL integration tests cover safe parent recovery followed by dependent-child completion and unsafe parent quarantine with blocked descendant.

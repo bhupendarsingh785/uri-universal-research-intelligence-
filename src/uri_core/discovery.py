@@ -524,7 +524,7 @@ class PubMedProvider:
             published_at = None
             if isinstance(pubdate, str):
                 import re
-                match = re.search(r"(?<!\\d)(\\d{4})(?:\\s+([A-Za-z]{3}))?(?:\\s+(\\d{1,2}))?", pubdate)
+                match = re.search(r"(?<!\d)(\d{4})(?:\s+([A-Za-z]{3}))?(?:\s+(\d{1,2}))?", pubdate)
                 if match:
                     month_names = {name: number for number, name in enumerate(
                         ("Jan", "Feb", "Mar", "Apr", "May", "Jun",

@@ -107,7 +107,11 @@ class SelfRepairPipeline:
             artifact=None
             try:
                 promoted=self.promote(candidate_id,sandbox_artifact,str(checkpoint))
+                if promoted is not True and not isinstance(promoted,(str,Path)):
+                    raise RuntimeError("promotion callback must return exactly true or an artifact path")
                 artifact=str(promoted) if isinstance(promoted,(str,Path)) else None
+                if artifact is not None and not artifact.strip():
+                    raise RuntimeError("promotion callback returned an empty artifact path")
                 state="promoted"
                 error=None
             except Exception as exc:
@@ -116,7 +120,9 @@ class SelfRepairPipeline:
                     error=f"promotion failed ({type(exc).__name__}); manual reconciliation required"
                 else:
                     try:
-                        self.rollback(candidate_id,str(checkpoint),f"promotion failed: {type(exc).__name__}")
+                        rollback_result=self.rollback(candidate_id,str(checkpoint),f"promotion failed: {type(exc).__name__}")
+                        if rollback_result is not True:
+                            raise RuntimeError("rollback callback did not return exactly true")
                         state="rolled_back"
                         error=f"promotion failed ({type(exc).__name__}); rollback callback completed"
                     except Exception as rollback_exc:

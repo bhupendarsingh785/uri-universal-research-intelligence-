@@ -83,3 +83,18 @@ def test_candidate_id_cannot_escape_checkpoint_root(tmp_path):
     with pytest.raises(ValueError,match="safe filename"):
         pipeline(FakeSandbox()).run(candidate_id="../escape",base_workspace=base,
             candidate_workspace=candidate,checkpoint_root=tmp_path/"cp",commands=(("pytest",),))
+
+def test_false_promotion_and_false_rollback_are_never_reported_as_success(tmp_path):
+    base,candidate=workspaces(tmp_path)
+    fake=FakeSandbox()
+    result=pipeline(fake,promote=lambda *args:False,rollback=lambda *args:True).run(
+        candidate_id="false-promote",base_workspace=base,candidate_workspace=candidate,
+        checkpoint_root=tmp_path/"cp1",commands=(("pytest",),))
+    assert result.state=="rolled_back"
+    second_root=tmp_path/"second"
+    second_root.mkdir()
+    base2,candidate2=workspaces(second_root)
+    result2=pipeline(FakeSandbox(),promote=lambda *args:False,rollback=lambda *args:False).run(
+        candidate_id="false-rollback",base_workspace=base2,candidate_workspace=candidate2,
+        checkpoint_root=tmp_path/"cp2",commands=(("pytest",),))
+    assert result2.state=="rollback_failed"

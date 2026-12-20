@@ -220,3 +220,12 @@ See `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md` for REQ-LANG-001..0
 - **REQ-WORKER-006 — DAG-aware queueing:** A task MUST NOT be claimed until all declared dependencies have succeeded. Failed dependencies MUST be durably blocked.
 - **REQ-WORKER-007 — Persistent worker lifecycle:** Workers MUST support graceful shutdown, lease renewal, observable status, and restart without losing the durable task ledger.
 - **REQ-WORKER-008 — Deployment guarantees:** Single-host SQLite coordination MUST NOT be described as multi-host distributed execution. Multi-host mode requires a transactional server database or durable workflow service, fencing-aware sinks, fault-injection tests and operational acceptance.
+
+
+## 20. Semantic evidence assessment (P0)
+
+- **REQ-SEMANTIC-001 — Exact-span assessment:** Semantic evaluators MUST receive exact immutable evidence-version quote spans and stable citation IDs, not ungrounded summaries alone.
+- **REQ-SEMANTIC-002 — Provenance diversity:** Report source-host diversity separately from actual publisher/research-group independence; hostname count MUST NOT be represented as proof of independence.
+- **REQ-SEMANTIC-003 — Constrained verdicts:** A semantic judge MUST return a bounded verdict and only reference supplied evidence-link IDs. Unknown IDs, malformed outputs and untrusted quote instructions MUST fail closed.
+- **REQ-SEMANTIC-004 — Human review boundary:** A model-generated entailment/support verdict MUST NOT by itself mark a scientific claim VERIFIED or REJECTED. Persist it as NEEDS_REVIEW until independent review and contradiction checks are complete.
+- **REQ-SEMANTIC-005 — Uncertainty and conflict:** Insufficient evidence, contradictory citations, low source diversity and unsupported claims MUST remain explicit; no synthetic confidence score may substitute for evidence.

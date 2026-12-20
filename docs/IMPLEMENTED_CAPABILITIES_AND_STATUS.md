@@ -578,3 +578,15 @@ Implemented on the active PR branch:
 Boundary: this is multi-process, single-host SQLite queueing with local filesystem locking. It is NOT multi-host distributed coordination and is not certified for network filesystems/high-throughput deployment. Fencing protects a downstream side-effect sink only when that sink independently validates the token. Automatic execution remains limited to READ/RESEARCH actions. Multi-host PostgreSQL/Temporal integration, durable service deployment, failover and fault-injection acceptance remain open.
 
 Exact-head CI verification is pending for this addendum.
+
+
+## Addendum — provider routing and semantic evidence assessment (2026-12-20)
+
+- Added provider-neutral ModelRoute/ModelRouter for explicit capability/data-class route policy, priority ordering, transient-only fallback, per-route in-memory circuit breakers and last-success route tracking.
+- OpenAI adapter now marks HTTP 429/5xx and transport failures as retryable; refusals, malformed output and non-retryable HTTP responses do not trigger provider failover.
+- HeadAgent runtime accepts an explicitly injected model_complete callable so planner and specialist-creator requests can use the configured router. Existing OpenAI adapter remains the default.
+- Added SemanticClaimVerifier over immutable evidence-version citations and exact quote spans. It asks a structured judge for supports/contradicts/insufficient, validates referenced link IDs, and requires multiple hostnames before semantic assessment.
+- Crucial boundary: every model semantic assessment is recorded as NEEDS_REVIEW; it cannot automatically mark a claim scientifically verified. Hostname diversity is not proof of publisher or research independence.
+- Model routing circuit state is in-memory. Additional provider adapters, live provider contract tests, cost/token budgets, latency-aware routing, multi-process circuit state and privacy/regional compliance tests remain open.
+- Semantic evaluator is an injected judge adapter; no model training or scientific truth certification is claimed. Human review and source-independence checks remain mandatory.
+- Exact-head CI for these additions is pending.

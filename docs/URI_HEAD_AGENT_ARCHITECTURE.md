@@ -102,3 +102,8 @@ The model-driven creator can produce an extensible `AgentSpec`, but its model ad
 ## Disposable code sandbox implementation update
 
 `DockerSandboxRunner` requires an image pinned by SHA-256 digest and refuses host execution fallback. It copies a bounded workspace, rejects symlinks, runs Docker with network disabled, read-only container root, dropped capabilities, non-root UID, no-new-privileges, bounded memory/CPU/PIDs/tmpfs and timeout, and captures stdout/stderr with strict byte caps. It returns a disposable workspace; promotion requires an explicit approval flag and a successful exit. The runner does not pull images at runtime. Deployments must pre-provision and review the pinned image, use rootless Docker or an equivalently hardened daemon, and perform adversarial container-escape testing. A Docker container is a defense-in-depth boundary, not a mathematical guarantee of isolation.
+
+
+## System health and maintenance planning
+
+`HealthMonitor` accepts named, side-effect-free probes from URI subsystems and returns a timestamped report with healthy/degraded/failed states. Probe exceptions are converted to bounded failure summaries without copying raw exception text into the report. `HeadAgent.inspect_health` records degraded/failed findings; `HeadAgent.maintain` invokes its planner only when a subsystem is not healthy. The resulting system-modification tasks still pass through the existing approval gate. Probes must be bounded and should not perform repair actions. Automatic scheduling, alert delivery, telemetry integrations and autonomous repair execution remain future work.

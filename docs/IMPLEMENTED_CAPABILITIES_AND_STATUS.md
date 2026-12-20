@@ -465,7 +465,7 @@ This registry does not infer legal rights, scrape terms, or prove permission. Mu
 
 ## Addendum — OpenAlex metadata discovery
 
-Added `OpenAlexProvider` for bounded Works metadata search. It maps OpenAlex IDs, DOI, title, authors, publication year, venue, open-access metadata, and provider-reported license claims. Optional API keys are sent as Bearer credentials, not embedded in URLs; optional contact email supports the polite pool. Selected rate-limit and Retry-After headers are retained as metadata. This is not a shared rate-budget scheduler, full-text downloader, license grant, or live-provider certification. CI run #84 is pending for the exact provider/test head; earlier source-policy integration CI run #81 passed on Python 3.11, 3.12, and 3.13.
+Added `OpenAlexProvider` for bounded Works metadata search. It maps OpenAlex IDs, DOI, title, authors, publication year, venue, open-access metadata, and provider-reported license claims. Optional API keys are sent as Bearer credentials, not embedded in URLs; optional contact email supports the polite pool. Selected rate-limit and Retry-After headers are retained as metadata. This is not a shared rate-budget scheduler, full-text downloader, license grant, or live-provider certification. CI run #84 passed on Python 3.11, 3.12, and 3.13 for the OpenAlex adapter/test head b7f2b57. Source-policy integration CI run #81 also passed on Python 3.11, 3.12, and 3.13.
 
 ### Source policy audit hardening
 

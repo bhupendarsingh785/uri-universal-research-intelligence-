@@ -134,6 +134,21 @@ class SQLiteAgentStore:
             if version < 4:
                 db.execute("ALTER TABLE agent_task_runs ADD COLUMN context_json TEXT NOT NULL DEFAULT '[]'")
                 db.execute("INSERT INTO agent_schema_migrations(version) VALUES (4)")
+                version = 4
+            if version < 5:
+                db.executescript("""
+                    ALTER TABLE agent_task_runs ADD COLUMN lease_owner TEXT;
+                    ALTER TABLE agent_task_runs ADD COLUMN lease_expires_at TEXT;
+                    ALTER TABLE agent_task_runs ADD COLUMN heartbeat_at TEXT;
+                    ALTER TABLE agent_task_runs ADD COLUMN fencing_token INTEGER NOT NULL DEFAULT 0;
+                    ALTER TABLE agent_task_runs ADD COLUMN next_attempt_at TEXT;
+                    ALTER TABLE agent_task_runs ADD COLUMN last_error_class TEXT;
+                    CREATE INDEX idx_agent_task_runs_queue
+                        ON agent_task_runs(state, next_attempt_at, created_at);
+                    CREATE INDEX idx_agent_task_runs_lease
+                        ON agent_task_runs(state, lease_expires_at);
+                    INSERT INTO agent_schema_migrations(version) VALUES (5);
+                """)
             db.commit()
 
     @staticmethod

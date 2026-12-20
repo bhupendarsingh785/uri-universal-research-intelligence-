@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from threading import Event, Lock, Thread
+from threading import Barrier, Event, Lock, Thread
 from time import sleep
 
 import pytest
@@ -23,7 +23,7 @@ def build_head(planner, executor, path=None, *, max_concurrent=2):
 
 
 def test_independent_tasks_run_concurrently_and_are_persisted(tmp_path):
-    gate = Event()
+    rendezvous = Barrier(2)
     lock = Lock()
     active = 0
     peak = 0
@@ -33,9 +33,11 @@ def test_independent_tasks_run_concurrently_and_are_persisted(tmp_path):
         with lock:
             active += 1
             peak = max(peak, active)
-        gate.wait(timeout=2)
-        with lock:
-            active -= 1
+        try:
+            rendezvous.wait(timeout=5)
+        finally:
+            with lock:
+                active -= 1
         return task.task_id
 
     planner = lambda goal: [
@@ -43,10 +45,7 @@ def test_independent_tasks_run_concurrently_and_are_persisted(tmp_path):
         AgentTask("two", "work", task_id="two"),
     ]
     store, head = build_head(planner, executor, tmp_path / "parallel.sqlite")
-    release = Thread(target=lambda: (sleep(0.1), gate.set()))
-    release.start()
     results = ParallelHeadAgent(head, max_workers=2).execute("parallel")
-    release.join()
     assert peak == 2
     assert {result.output for result in results} == {"one", "two"}
     assert all(result.success for result in results)

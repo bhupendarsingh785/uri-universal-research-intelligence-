@@ -516,3 +516,8 @@ Not yet implemented or not verified:
 - Executable Language Creator/compiler/interpreter workbench, advanced scientific formats, full connector catalogue, and full operational release/security/performance gates.
 
 A green unit/CI suite is evidence for the implemented slice only; it does not establish that URI as a whole is complete or defect-free.
+
+
+### URI Research Plan DSL v0.1 — executable first language slice
+
+Added `src/uri_core/language_dsl.py` with lexer, bounded tokenizer, source-positioned diagnostics, JSON string literals, comments, topic/question/source declarations, validated ResearchPlan compilation and `execute_research_plan_dsl` integration with an injected policy-aware ResearchPlanRunner. Tests cover valid plans, escapes, malformed syntax, invalid URLs, missing fields, resource limits and safe execution through the injected fetcher. This is a declarative research-plan DSL, not a general-purpose programming language, compiler, VM, or user-defined grammar generator; REQ-LANG-001..014 remain in progress beyond this first slice.

@@ -109,3 +109,35 @@ def test_registry_survives_repeated_short_lived_connections(tmp_path):
             url="https://research.example/a", action=SourceAction.METADATA, now=NOW
         )["allowed"] is True
     assert len(registry.history(policy_id)) == 1
+
+
+def test_new_host_decision_supersedes_prior_approval_even_when_denied(tmp_path):
+    registry = SourcePolicyRegistry(tmp_path / "policy.sqlite")
+    approved_id = registry.add(record())
+    denied_id = registry.add(record(
+        decision=ReviewDecision.DENIED,
+        reviewed_at=NOW,
+        expires_at=NOW + timedelta(days=10),
+        permission_basis="Operator denied after terms review.",
+    ))
+    assert registry.evaluate(
+        url="https://research.example/a", action=SourceAction.METADATA, now=NOW
+    )["allowed"] is False
+    assert [event["event_type"] for event in registry.history(approved_id)] == [
+        "created", "superseded"
+    ]
+    assert registry.history(approved_id)[-1]["payload"]["superseded_by"] == denied_id
+
+
+def test_policy_event_history_rejects_update_and_delete(tmp_path):
+    import sqlite3
+    registry = SourcePolicyRegistry(tmp_path / "policy.sqlite")
+    policy_id = registry.add(record())
+    with sqlite3.connect(registry.database) as db:
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            db.execute(
+                "UPDATE source_policy_events SET event_type='tampered' WHERE policy_id=?",
+                (policy_id,),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            db.execute("DELETE FROM source_policy_events WHERE policy_id=?", (policy_id,))

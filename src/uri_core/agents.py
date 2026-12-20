@@ -379,7 +379,7 @@ class HeadAgent:
                 task_records[stable_task_id] = self.registry.store.create_task_run(
                     run_id=run_id, task_id=stable_task_id, goal=task.goal,
                     capability=task.capability, action_class=task.action_class.value,
-                    dependencies=task.depends_on,
+                    dependencies=task.depends_on, max_attempts=3,
                 )
 
         results: list[AgentResult] = []

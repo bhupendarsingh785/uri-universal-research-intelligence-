@@ -22,7 +22,8 @@ There is no fixed domain allow-list. A specialist can declare a new capability s
    - New agent definitions are versioned and tested before promotion.
 3. **Agent Registry**
    - Tracks identity, purpose, capability, version, tools, state and task outcomes.
-   - Initial implementation is in-memory; durable SQLite/PostgreSQL persistence is a required next step.
+   - Optional SQLite persistence stores versioned definitions, lifecycle counters and append-only task/audit events.
+  - Restarted agents load disabled until executable adapters are explicitly rebound; executable code and credentials are never deserialized from the database.
 4. **Specialist agents**
    - Research, science, engineering, software, testing, security, data, language creation, and future domains.
    - No assumption that every specialist already exists.
@@ -49,7 +50,7 @@ The planner and executor are injected interfaces. This slice does **not** includ
 
 ## Required next stages
 
-- Persist agent definitions, runs, decisions and audit events with schema migrations.
+- Extend the current SQLite schema migration lifecycle with backups, restore drills, and multi-process concurrency tests.
 - Add model-router adapter with structured outputs, budgets, timeouts, cancellation and fallback.
 - Add task DAG, dependency resolution, bounded parallel scheduling, retries and idempotency.
 - Add typed tool registry with per-agent scoped credentials and universal source-policy/network gateway.
@@ -66,3 +67,10 @@ URI must not impose arbitrary topic or creation ceilings. It should support ambi
 ## Verification
 
 The unit suite covers arbitrary capability names, factory creation, delegation, missing specialists, output verification, failure-state transitions, duplicate names, planner limits and approval gates. CI evidence is required before this slice is called verified.
+
+
+## Durable registry implementation update
+
+`SQLiteAgentStore` now persists agent identity/specification, arbitrary capability names, tool labels, version, concurrency declaration, lifecycle state, task counters and append-only task/audit events. It has a schema version table and refuses a database created by a newer schema version. The registry can reload definitions after restart; executors are intentionally absent after reload and must be rebound through `AgentFactory.restore`. This avoids persisting arbitrary executable objects or silently running stale code.
+
+The store is a local single-node SQLite implementation. It is not yet a distributed multi-worker registry, encrypted multi-tenant memory service, or full backup/restore system. Those require separate deployment and operational verification.

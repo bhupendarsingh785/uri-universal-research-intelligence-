@@ -125,3 +125,30 @@ Assign stable IDs to requirements. For each ID record: design section, implement
 - Policies MUST support revocation with an append-only event history; expired, future-dated, denied, revoked, or missing policies MUST fail closed.
 - Acquisition MUST consult the policy registry before network activity when registry enforcement is configured. Production deployments MUST make registry enforcement mandatory and add network egress restrictions.
 - Policy evaluation is an operational control, not legal advice or an automated license determination.
+
+
+## 14. Head Agent, Agent Factory, and system stewardship (P0)
+
+**User-confirmed additive requirement (2026-12-20):** URI must have a highly capable central Head Agent (Chief Intelligence Orchestrator) that can coordinate, maintain, improve, and manage the complete URI system, and can create specialist agents for any task or domain. This extends—not replaces—every existing requirement.
+
+- **REQ-HEAD-001 — Chief orchestration:** A single logical Head Agent MUST understand user goals, inspect system/task state, decompose work, prioritize, delegate, coordinate, verify, and report outcomes across URI subsystems.
+- **REQ-HEAD-002 — Open-ended agent creation:** The Head Agent MUST be able to create specialist agents for arbitrary user goals, domains, tools, and workflows. Do not impose a closed capability taxonomy or arbitrary research/topic ceiling. Capability strings and agent contracts MUST be extensible.
+- **REQ-HEAD-003 — Agent lifecycle and registry:** Every agent MUST have a stable identity, purpose, capability contract, version, tools, scoped permissions, health/state, task history, evaluation results, and retirement/rollback history.
+- **REQ-HEAD-004 — System stewardship:** The Head Agent MUST monitor subsystem health, detect regressions and failures, inspect logs and evidence, coordinate maintenance, and prepare repair/upgrade proposals.
+- **REQ-HEAD-005 — Verified self-improvement:** Agents may research, design, create, test, and propose improvements broadly. Code/system changes MUST pass isolated validation, regression/security tests, backup/checkpoint and rollback planning before promotion. Failed candidates MUST be rejected or quarantined.
+- **REQ-HEAD-006 — Memory and continuity:** Preserve task plans, decisions, architecture, evidence, agent definitions, execution history, defects, fixes, and lessons with provenance, versioning, retention and recovery controls.
+- **REQ-HEAD-007 — Model/provider independence:** The Head Agent MUST use replaceable reasoning/model adapters and structured contracts; no single model provider may be the only control-plane dependency.
+- **REQ-HEAD-008 — Measurable intelligence:** Evaluate planning quality, task completion, evidence/citation correctness, tool reliability, cost, latency, recovery success, and regression rate. Do not claim perfect or human-level intelligence without reproducible measurements.
+- **REQ-HEAD-009 — User authority and system integrity:** Preserve user goals and broad research/creation freedom. Require explicit approval for irreversible/destructive actions, protected production mutation, secret/credential changes, external side effects, releases and deployments. Maintain audit logs, least-privilege tool scopes, resource controls, backups and rollback.
+- **REQ-HEAD-010 — Honest autonomy status:** Distinguish implemented orchestration from an LLM planner, background autonomy, persistent memory, sandboxed code execution, and autonomous production maintenance. Each capability needs its own implementation and acceptance evidence.
+
+### Head Agent acceptance gates
+
+1. User can issue a broad goal and receive a versioned task graph with owners, dependencies, budgets, risks and measurable acceptance criteria.
+2. Head Agent can create and register a new specialist with a previously unseen capability string, then route a matching task to it.
+3. Specialist execution has typed inputs/outputs, timeouts, cancellation, audit events, error states and independent verification.
+4. The Head Agent can inspect health and task outcomes and prepare a reproducible repair proposal; failed agents/candidates are quarantined and can be diagnosed or rolled back.
+5. No arbitrary domain allow-list blocks research, learning or artifact creation; only specific risky actions are approval-gated.
+6. System mutation cannot bypass backups/checkpoints, isolated tests, regression checks, audit and rollback policy.
+7. Evaluation reports measurable success/failure, evidence quality, latency, resource use and cost; no “perfect intelligence” assertion without evidence.
+8. Agent definitions, memory and audit history survive restart after durable persistence is implemented and tested.

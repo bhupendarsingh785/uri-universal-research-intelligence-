@@ -149,3 +149,107 @@ def test_policy_rejects_unreviewed_hosts_not_in_allow_list():
 def test_policy_rejects_unbounded_limits():
     with pytest.raises(ValueError, match="max_bytes"):
         policy(max_bytes=0)
+
+from uri_core.acquisition import _PinnedHTTPSConnection
+
+
+@pytest.mark.parametrize("address", [
+    "127.0.0.1", "10.0.0.1", "169.254.169.254", "::1",
+    "fc00::1", "fe80::1", "224.0.0.1", "ff02::1", "0.0.0.0",
+])
+def test_pinned_transport_rejects_non_global_ipv4_and_ipv6(address, monkeypatch):
+    family = socket.AF_INET6 if ":" in address else socket.AF_INET
+    sockaddr = (address, 443, 0, 0) if family == socket.AF_INET6 else (address, 443)
+    resolver_calls = []
+    def resolver(host, port, type):
+        resolver_calls.append((host, port, type))
+        return [(family, socket.SOCK_STREAM, 6, "", sockaddr)]
+
+    def forbidden_socket(*args, **kwargs):
+        pytest.fail("socket must not be created for a non-global destination")
+
+    monkeypatch.setattr(socket, "socket", forbidden_socket)
+    connection = _PinnedHTTPSConnection("research.example", 443, 1, resolver=resolver)
+    with pytest.raises(OSError, match="non-public"):
+        connection.connect()
+    assert resolver_calls == [("research.example", 443, socket.SOCK_STREAM)]
+
+
+def test_pinned_transport_rejects_mixed_public_and_private_dns_answers(monkeypatch):
+    answers = [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443)),
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443)),
+    ]
+    def forbidden_socket(*args, **kwargs):
+        pytest.fail("must reject the entire DNS answer set before connecting")
+
+    monkeypatch.setattr(socket, "socket", forbidden_socket)
+    connection = _PinnedHTTPSConnection(
+        "research.example", 443, 1, resolver=lambda *a, **k: answers
+    )
+    with pytest.raises(OSError, match="non-public"):
+        connection.connect()
+
+
+def test_pinned_transport_connects_to_validated_sockaddr_and_keeps_tls_hostname(monkeypatch):
+    captured = {}
+    class FakeSocket:
+        def __init__(self, *args):
+            captured["family"] = args[0]
+        def settimeout(self, value):
+            captured["timeout"] = value
+        def connect(self, sockaddr):
+            captured["sockaddr"] = sockaddr
+        def close(self):
+            captured["closed"] = True
+
+    class FakeContext:
+        def wrap_socket(self, sock, server_hostname):
+            captured["server_hostname"] = server_hostname
+            return "tls-socket"
+
+    monkeypatch.setattr(socket, "socket", FakeSocket)
+    connection = _PinnedHTTPSConnection(
+        "research.example", 443, 3,
+        resolver=lambda *a, **k: [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443))
+        ],
+    )
+    connection._context = FakeContext()
+    connection.connect()
+    assert captured["sockaddr"] == ("8.8.8.8", 443)
+    assert captured["server_hostname"] == "research.example"
+    assert connection.sock == "tls-socket"
+    assert connection.validated_addresses == ("8.8.8.8",)
+
+
+def test_fetch_blocks_dns_rebinding_answers_without_opening_socket(monkeypatch):
+    answers = [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443)),
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.1", 443)),
+    ]
+    def forbidden_socket(*args, **kwargs):
+        pytest.fail("unsafe DNS answer must be blocked before socket creation")
+
+    monkeypatch.setattr(socket, "socket", forbidden_socket)
+    fetcher = TextSourceFetcher(policy(), resolver=lambda *a, **k: answers)
+    result = fetcher.fetch("https://research.example/paper")
+    assert result.status is AcquisitionStatus.BLOCKED
+    assert "non-public" in result.detail
+
+
+@pytest.mark.parametrize("url", [None, "", 42, "https://research.example:bad/path"])
+def test_fetch_rejects_non_string_or_malformed_urls_without_network(url):
+    fetcher = TextSourceFetcher(
+        policy(), resolver=lambda *a, **k: pytest.fail("DNS must not be queried")
+    )
+    assert fetcher.fetch(url).status is AcquisitionStatus.BLOCKED
+
+
+def test_policy_rejects_invalid_limit_types():
+    with pytest.raises(ValueError, match="max_bytes"):
+        policy(max_bytes=True)
+    with pytest.raises(ValueError, match="timeout_seconds"):
+        policy(timeout_seconds=float("nan"))
+    with pytest.raises(TypeError, match="host policies"):
+        policy(allowed_hosts=["research.example"])

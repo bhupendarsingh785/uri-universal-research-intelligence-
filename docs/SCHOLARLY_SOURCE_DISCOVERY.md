@@ -64,3 +64,7 @@ Tests in `tests/test_discovery.py` use deterministic fake HTTP responses to
 check mapping, validation, provider failure isolation, and XML/JSON parsing.
 Live provider availability and rate-limit behavior must be checked separately
 in a controlled integration environment.
+
+## OpenAlex adapter
+
+`OpenAlexProvider` adds bounded Works metadata discovery. It supports optional contact email (`mailto`) for the polite pool and an optional API key sent as a Bearer token (never embedded in source code by the adapter). It maps OpenAlex work IDs, DOI, title, authors, publication year, venue, open-access flags, and the provider-reported license label. Rate-limit and `Retry-After` response headers are retained as metadata when supplied. These headers are observations, not a shared scheduler: a production connector manager must coordinate budgets across workers, honor 429/Retry-After, bound pagination, and avoid key rotation to evade quotas. This adapter does not retrieve full text or authorize reuse; the source policy registry remains a separate gate.

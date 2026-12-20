@@ -134,6 +134,8 @@ class AgentResult:
     success: bool
     output: object = None
     error: str | None = None
+    task_run_id: str | None = None
+    run_id: str | None = None
 
 
 @dataclass(slots=True)
@@ -369,19 +371,45 @@ class HeadAgent:
         if any(not isinstance(task, AgentTask) for task in tasks):
             raise TypeError("planner must return only AgentTask values")
         tasks = self._order_tasks(tasks)
+        run_id = str(uuid4())
+        task_records = {}
+        if self.registry.store is not None:
+            for index, task in enumerate(tasks):
+                stable_task_id = task.task_id or f"task-{index + 1:04d}"
+                task_records[stable_task_id] = self.registry.store.create_task_run(
+                    run_id=run_id, task_id=stable_task_id, goal=task.goal,
+                    capability=task.capability, action_class=task.action_class.value,
+                    dependencies=task.depends_on,
+                )
+
         results: list[AgentResult] = []
         outcomes: dict[str, bool] = {}
-        for task in tasks:
+        for index, task in enumerate(tasks):
+            stable_task_id = task.task_id or f"task-{index + 1:04d}"
+            task_record = task_records.get(stable_task_id)
+            task_run_id = task_record["task_run_id"] if task_record else None
+
+            def persist(state, expected, *, agent_id=None, output=None, error=None):
+                if task_run_id is not None:
+                    self.registry.store.transition_task_run(
+                        task_run_id, state=state, expected_state=expected,
+                        agent_id=agent_id, output=output, error=error,
+                    )
+
             failed_dependencies = [dep for dep in task.depends_on if not outcomes.get(dep, False)]
             if failed_dependencies:
+                persist("blocked", "pending",
+                        error=f"dependency failed or was not completed: {', '.join(failed_dependencies)}")
                 if task.task_id is not None:
                     outcomes[task.task_id] = False
                 results.append(AgentResult("", task.goal, False,
-                    error=f"dependency failed or was not completed: {', '.join(failed_dependencies)}"))
+                    error=f"dependency failed or was not completed: {', '.join(failed_dependencies)}",
+                    task_run_id=task_run_id, run_id=run_id))
                 continue
             if task.action_class in self._APPROVAL_CLASSES:
                 if self.approval_callback is None or not self.approval_callback(task):
                     self.audit_log.append(("approval_denied", task.capability, task.goal))
+                    persist("blocked", "pending", error="explicit approval was not granted")
                     raise ApprovalRequired(f"approval required for {task.action_class.value}")
             candidates = self.registry.find_capable(task.capability)
             if not candidates and self.agent_creator is not None:
@@ -396,19 +424,24 @@ class HeadAgent:
                     self.registry.audit("agent_auto_created", created.agent_id, task.capability)
                 except Exception as exc:
                     self.audit_log.append(("agent_creation_failed", task.capability, type(exc).__name__))
-                    results.append(AgentResult("", task.goal, False,
-                        error=f"specialist creation failed: {type(exc).__name__}"))
+                    error = f"specialist creation failed: {type(exc).__name__}"
+                    persist("failed", "pending", error=error)
+                    results.append(AgentResult("", task.goal, False, error=error,
+                        task_run_id=task_run_id, run_id=run_id))
                     if task.task_id is not None:
                         outcomes[task.task_id] = False
                     continue
                 candidates = self.registry.find_capable(task.capability)
             if not candidates:
                 self.audit_log.append(("agent_missing", task.capability, task.goal))
-                results.append(AgentResult("", task.goal, False, error="no ready specialist"))
+                persist("failed", "pending", error="no ready specialist")
+                results.append(AgentResult("", task.goal, False, error="no ready specialist",
+                    task_run_id=task_run_id, run_id=run_id))
                 if task.task_id is not None:
                     outcomes[task.task_id] = False
                 continue
             record = candidates[0]
+            persist("running", "pending", agent_id=record.agent_id)
             self.registry.set_state(record.agent_id, AgentState.RUNNING)
             self.audit_log.append(("task_started", record.agent_id, task.goal))
             self.registry.audit("task_started", record.agent_id, task.goal)
@@ -418,14 +451,22 @@ class HeadAgent:
                 output = record.executor(task)
                 if self.verifier is not None and not self.verifier(task, output):
                     raise ValueError("task output failed verification")
+                persist("succeeded", "running", agent_id=record.agent_id, output=output)
                 self.registry.record_task(record.agent_id, success=True, task_goal=task.goal)
-                results.append(AgentResult(record.agent_id, task.goal, True, output=output))
+                results.append(AgentResult(record.agent_id, task.goal, True, output=output,
+                    task_run_id=task_run_id, run_id=run_id))
                 self.audit_log.append(("task_verified", record.agent_id, task.goal))
                 self.registry.set_state(record.agent_id, AgentState.READY)
             except Exception as exc:
-                self.registry.record_task(record.agent_id, success=False, task_goal=task.goal, error=str(exc))
+                error = str(exc)[:12000]
+                if task_run_id is not None:
+                    current = self.registry.store.get_task_run(task_run_id)
+                    if current["state"] == "running":
+                        persist("failed", "running", agent_id=record.agent_id, error=error)
+                self.registry.record_task(record.agent_id, success=False, task_goal=task.goal, error=error)
                 self.registry.set_state(record.agent_id, AgentState.FAILED)
-                results.append(AgentResult(record.agent_id, task.goal, False, error=str(exc)))
+                results.append(AgentResult(record.agent_id, task.goal, False, error=error,
+                    task_run_id=task_run_id, run_id=run_id))
                 self.audit_log.append(("task_failed", record.agent_id, task.goal))
             if task.task_id is not None:
                 outcomes[task.task_id] = bool(results[-1].success)

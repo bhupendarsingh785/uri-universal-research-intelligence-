@@ -127,7 +127,7 @@ The selected toolchain's current official docs, license and supported version mu
 **Implementation:** `src/uri_core/language_dsl.py`  
 **Status:** Executable declarative DSL slice; not a general-purpose programming language or compiler.
 
-The first DSL accepts a research goal, worker count, multiple topics, sub-questions and HTTPS candidate source URLs, then compiles the source into a validated `ResearchPlan`. It includes a lexer, JSON-string handling, comments, source-positioned syntax errors, source/token/topic bounds, URL validation through the existing research-plan contracts, and negative tests. It performs no network access and never evaluates embedded code.
+The first DSL accepts a research goal, worker count, multiple topics, sub-questions and HTTPS candidate source URLs, then compiles the source into a validated `ResearchPlan`. It includes a lexer, JSON-string handling, comments, source-positioned syntax errors, source/token/topic bounds, URL validation through the existing research-plan contracts, and negative tests. The compiler itself performs no network access and never evaluates embedded code. The optional `execute_research_plan_dsl(source, runner)` entry point executes the compiled plan only through an injected `ResearchPlanRunner`, whose fetcher must enforce source policy, host allow-lists, quotas and network safety.
 
 Example:
 
@@ -143,4 +143,4 @@ plan "Quantum foundations review" {
 }
 ```
 
-This demonstrates a working DSL-to-domain-object path that can be handed to URI's research-plan runner. It does not yet provide user-defined grammar generation, general-purpose types/functions/modules, an intermediate representation, bytecode/native compiler, package manager, formatter, language server, debugger, fuzzing campaign or cross-backend differential testing. REQ-LANG-001..014 remain in progress except for the limited parser/validation/plan-compilation acceptance slice evidenced by the tests.
+This demonstrates a working DSL-to-domain-object path and an end-to-end DSL-to-policy-aware-research-runner path. It does not yet provide user-defined grammar generation, general-purpose types/functions/modules, an intermediate representation, bytecode/native compiler, package manager, formatter, language server, debugger, fuzzing campaign or cross-backend differential testing. REQ-LANG-001..014 remain in progress except for the limited parser/validation/plan-compilation acceptance slice evidenced by the tests.

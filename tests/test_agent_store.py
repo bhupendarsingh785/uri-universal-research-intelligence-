@@ -103,3 +103,16 @@ def test_agent_memory_rejects_non_json_and_oversized_values(tmp_path):
     with pytest.raises(ValueError, match="64 KiB"):
         store.remember(owner_agent_id=None, namespace="n", key="k",
                        value="x" * 70000, source="test")
+
+
+def test_agent_store_backup_is_verified_and_restorable(tmp_path):
+    source = SQLiteAgentStore(tmp_path / "source.sqlite")
+    registry = AgentRegistry(source)
+    record = registry.register(AgentSpec("Backup Agent", "Backup test", ("backup",)), lambda task: None)
+    source.remember(owner_agent_id=record.agent_id, namespace="test", key="fact",
+                    value={"answer": 42}, source="test", trust_level="verified")
+    destination = source.backup_to(tmp_path / "backups" / "agent-store.sqlite")
+    restored = SQLiteAgentStore(destination)
+    assert restored.verify_integrity()
+    assert restored.list_agents()[0]["agent_id"] == record.agent_id
+    assert restored.recall(owner_agent_id=record.agent_id, namespace="test")[0]["value"] == {"answer": 42}

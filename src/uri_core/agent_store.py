@@ -235,11 +235,11 @@ class SQLiteAgentStore:
         self, *, owner_agent_id: str | None, namespace: str, key: str | None = None,
         include_untrusted: bool = False, limit: int = 100,
     ) -> tuple[dict[str, Any], ...]:
-        """Recall the latest non-expired facts in the agent's scope plus global facts."""
-        if owner_agent_id is not None:
-            with self._connect() as db:
-                if db.execute("SELECT 1 FROM agents WHERE agent_id=?", (owner_agent_id,)).fetchone() is None:
-                    raise KeyError(f"unknown memory owner agent: {owner_agent_id}")
+        """Recall latest non-expired facts in this agent's scope plus global facts."""
+        if owner_agent_id is not None and (
+            not isinstance(owner_agent_id, str) or not owner_agent_id.strip()
+        ):
+            raise ValueError("owner_agent_id must be a non-empty string or None")
         if not isinstance(namespace, str) or not namespace.strip():
             raise ValueError("namespace must be a non-empty string")
         if key is not None and (not isinstance(key, str) or not key.strip()):
@@ -247,25 +247,32 @@ class SQLiteAgentStore:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
             raise ValueError("limit must be an integer between 1 and 1000")
         now = datetime.now(timezone.utc).isoformat()
-        trust_clause = "" if include_untrusted else "AND trust_level != 'untrusted'"
-        key_clause = "AND memory_key=?" if key is not None else ""
-        params: list[Any] = [namespace.strip(), owner_agent_id, owner_agent_id, now]
+        trust_clause = "" if include_untrusted else "AND m.trust_level != 'untrusted'"
+        key_clause = "AND m.memory_key=?" if key is not None else ""
+        if owner_agent_id is None:
+            scope_clause = "m.owner_agent_id IS NULL"
+            params: list[Any] = [namespace.strip(), now]
+        else:
+            scope_clause = """(m.owner_agent_id=? OR (
+                m.owner_agent_id IS NULL AND NOT EXISTS (
+                    SELECT 1 FROM agent_memory own
+                    WHERE own.owner_agent_id=? AND own.namespace=m.namespace
+                    AND own.memory_key=m.memory_key
+                )) )"""
+            params = [namespace.strip(), owner_agent_id, owner_agent_id, now]
         if key is not None:
             params.append(key.strip())
         params.append(limit)
         sql = f"""SELECT m.* FROM agent_memory m
-            WHERE m.namespace=? AND (m.owner_agent_id IS NULL OR m.owner_agent_id=?)
+            WHERE m.namespace=? AND {scope_clause}
             AND m.memory_id=(SELECT MAX(v.memory_id) FROM agent_memory v
                 WHERE v.namespace=m.namespace AND v.memory_key=m.memory_key
                 AND v.owner_agent_id IS m.owner_agent_id)
             AND (m.expires_at IS NULL OR m.expires_at>?)
             AND m.is_tombstone=0 {trust_clause} {key_clause}
             ORDER BY m.memory_id DESC LIMIT ?"""
-        # Global and agent-owned records share the namespace/key. Prefer the
-        # agent-owned latest revision for the same key without leaking other agents.
         with self._connect() as db:
-            rows = db.execute(sql, (namespace.strip(), owner_agent_id, now,
-                                    *([key.strip()] if key is not None else []), limit)).fetchall()
+            rows = db.execute(sql, params).fetchall()
         return tuple({
             "memory_id": row["memory_id"], "owner_agent_id": row["owner_agent_id"],
             "namespace": row["namespace"], "key": row["memory_key"],
@@ -275,8 +282,27 @@ class SQLiteAgentStore:
 
     def forget(self, *, owner_agent_id: str | None, namespace: str, key: str,
                source: str = "user_request") -> int:
-        """Append a tombstone; retain history for audit and correction."""
-        return self.remember(
-            owner_agent_id=owner_agent_id, namespace=namespace, key=key, value=None,
-            source=source, trust_level="user_approved",
-        )
+        """Append a tombstone; retain prior versions for audit and correction."""
+        if not isinstance(namespace, str) or not namespace.strip():
+            raise ValueError("namespace must be a non-empty string")
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("key must be a non-empty string")
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError("source must be a non-empty string")
+        with self._connect() as db:
+            if owner_agent_id is not None and db.execute(
+                "SELECT 1 FROM agents WHERE agent_id=?", (owner_agent_id,)
+            ).fetchone() is None:
+                raise KeyError(f"unknown memory owner agent: {owner_agent_id}")
+            cursor = db.execute("""INSERT INTO agent_memory(
+                owner_agent_id,namespace,memory_key,value_json,source,trust_level,is_tombstone
+            ) VALUES(?,?,?,?,?,'user_approved',1)""", (
+                owner_agent_id, namespace.strip(), key.strip(), "null", source.strip(),
+            ))
+            memory_id = int(cursor.lastrowid)
+            db.execute("""INSERT INTO agent_events(event_type,agent_id,task_goal,details_json)
+                VALUES('memory_forgotten',?,?,?)""", (
+                owner_agent_id, key.strip(),
+                json.dumps({"namespace": namespace.strip(), "memory_id": memory_id}),
+            ))
+        return memory_id

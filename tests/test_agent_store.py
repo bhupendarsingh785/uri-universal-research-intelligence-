@@ -117,3 +117,23 @@ def test_agent_store_backup_is_verified_and_restorable(tmp_path):
     assert restored.verify_integrity()
     assert restored.list_agents()[0]["agent_id"] == record.agent_id
     assert restored.recall(owner_agent_id=record.agent_id, namespace="test")[0]["value"] == {"answer": 42}
+
+
+def test_agent_and_evidence_stores_can_share_one_sqlite_database(tmp_path):
+    from uri_core.store import SQLiteEvidenceStore
+    database = tmp_path / "shared-uri.sqlite"
+    agents = SQLiteAgentStore(database)
+    evidence = SQLiteEvidenceStore(database)
+    registry = AgentRegistry(agents)
+    registry.register(AgentSpec("Shared DB Agent", "Check namespace isolation", ("shared",)), lambda task: None)
+    assert agents.verify_integrity()
+    with evidence._connect() as db:
+        versions = [row["version"] for row in db.execute(
+            "SELECT version FROM schema_migrations ORDER BY version"
+        )]
+    with agents._connect() as db:
+        versions_agents = [row["version"] for row in db.execute(
+            "SELECT version FROM agent_schema_migrations ORDER BY version"
+        )]
+    assert versions == [1, 2, 3]
+    assert versions_agents == [1, 2]

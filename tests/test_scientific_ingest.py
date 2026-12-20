@@ -114,3 +114,14 @@ def test_zip_entry_count_limit():
     raw = _zip([(f"{i}.csv", b"a\\nb\\n") for i in range(3)])
     ingestor = ScientificIngestor(IngestionLimits(max_archive_entries=2))
     assert ingestor.ingest(raw, "bundle.zip").status is IngestionStatus.TOO_LARGE
+
+def test_csv_column_and_field_limits():
+    ingestor = ScientificIngestor(IngestionLimits(max_columns=2, max_field_chars=3))
+    assert ingestor.ingest(b"a,b,c\\n1,2,3\\n", "x.csv").status is IngestionStatus.TOO_LARGE
+    assert ingestor.ingest(b"a\\n1234\\n", "x.csv").status is IngestionStatus.TOO_LARGE
+
+
+def test_provenance_requires_https_and_bounded_strings():
+    ingestor = ScientificIngestor()
+    assert ingestor.ingest(b'{"x":1}', "x.json", source_url="file:///etc/passwd").status is IngestionStatus.REJECTED
+    assert ingestor.ingest(b'{"x":1}', "x.json", source_id="x" * 2049).status is IngestionStatus.REJECTED

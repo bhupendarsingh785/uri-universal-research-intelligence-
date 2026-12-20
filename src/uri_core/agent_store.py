@@ -42,10 +42,10 @@ class SQLiteAgentStore:
 
     def _initialize(self) -> None:
         with self._connect() as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS schema_migrations (
+            db.execute("""CREATE TABLE IF NOT EXISTS agent_schema_migrations (
                 version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )""")
-            row = db.execute("SELECT MAX(version) AS version FROM schema_migrations").fetchone()
+            row = db.execute("SELECT MAX(version) AS version FROM agent_schema_migrations").fetchone()
             version = row["version"] or 0
             if version > self.CURRENT_SCHEMA_VERSION:
                 raise RuntimeError("agent database schema is newer than this URI version")
@@ -76,7 +76,7 @@ class SQLiteAgentStore:
                     );
                     CREATE INDEX idx_agent_events_agent_time
                         ON agent_events(agent_id, event_id);
-                    INSERT INTO schema_migrations(version) VALUES (1);
+                    INSERT INTO agent_schema_migrations(version) VALUES (1);
                 """)
                 version = 1
             if version < 2:
@@ -98,7 +98,7 @@ class SQLiteAgentStore:
                     );
                     CREATE INDEX idx_agent_memory_lookup
                         ON agent_memory(owner_agent_id, namespace, memory_key, memory_id);
-                    INSERT INTO schema_migrations(version) VALUES (2);
+                    INSERT INTO agent_schema_migrations(version) VALUES (2);
                 """)
             db.commit()
 

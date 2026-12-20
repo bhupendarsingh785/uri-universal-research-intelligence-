@@ -1,3 +1,7 @@
+> **Historical snapshot warning (2026-12-20):** This document describes an older repository snapshot and is not the current branch inventory. Its original snapshot branch/commit and capability tables are retained for audit history only. For the current candidate branch, exact-head CI evidence, implemented capabilities and open limitations, use [URI_CURRENT_VERIFICATION_STATUS_2026-12-20.md](URI_CURRENT_VERIFICATION_STATUS_2026-12-20.md) and [PRODUCTION_OPERATIONS_AND_RELEASE_GATES.md](PRODUCTION_OPERATIONS_AND_RELEASE_GATES.md). Do not use the historical status tables below as present-tense claims.
+
+---
+
 # URI — Implemented Capabilities and Current Engineering Status
 
 **Document type:** Evidence-based implementation inventory  

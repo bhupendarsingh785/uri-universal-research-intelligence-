@@ -69,3 +69,13 @@ def test_tool_handlers_cannot_be_silently_replaced():
     tools.register(definition)
     with pytest.raises(ValueError, match="already registered"):
         tools.register(definition)
+
+
+def test_tool_handler_failure_is_audited():
+    agents, record = setup_agent(("unstable",))
+    tools = ToolRegistry(agents)
+    def fail():
+        raise RuntimeError("provider unavailable")
+    tools.register(ToolDefinition("unstable", "Unstable tool", ActionClass.READ, fail))
+    with pytest.raises(RuntimeError, match="unavailable"):
+        tools.invoke(record.agent_id, "unstable")

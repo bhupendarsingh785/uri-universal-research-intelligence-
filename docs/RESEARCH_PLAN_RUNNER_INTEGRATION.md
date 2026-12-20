@@ -56,3 +56,31 @@ results = ResearchPlanRunner(fetcher).run(plan)
 
 `tests/test_plan_runner.py` checks successful execution, topic/source order,
 policy-blocked outcomes, invalid plan input, and fetcher contract validation.
+
+
+## Evidence and attempt persistence
+
+The `EvidenceRegistry.ingest_research_results(results)` service now persists
+runner outcomes. Each topic/source outcome creates an append-only row in
+`research_attempts`, including status, HTTP status, content type, byte count,
+detail, timestamp, and optional evidence-record link. Successful non-empty text
+is stored as `full_text`; successful empty responses are metadata-only.
+Blocked, rate-limited, HTTP, timeout, decode, and network failures remain in
+the attempt ledger and are not mislabeled as collected evidence.
+
+Evidence insertion and its corresponding attempt row are committed in one
+SQLite transaction. Evidence remains URL-deduplicated (first record wins),
+while every repeat attempt is retained. The current fallback title is the
+source URL and is explicitly marked with `title_origin=source_url_fallback`;
+publisher, author, publication date, and license are not invented.
+
+Example after running a plan:
+
+```python
+results = ResearchPlanRunner(fetcher).run(plan)
+summary = registry.ingest_research_results(results)
+attempts = registry.search_attempts(topic="Topic A")
+```
+
+The persistence API does not yet extract publisher/title/date/license from
+documents, parse PDFs or datasets, or provide a distributed database.

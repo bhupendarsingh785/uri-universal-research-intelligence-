@@ -136,4 +136,4 @@ def test_agent_and_evidence_stores_can_share_one_sqlite_database(tmp_path):
             "SELECT version FROM agent_schema_migrations ORDER BY version"
         )]
     assert versions == [1, 2, 3]
-    assert versions_agents == [1, 2, 3]
+    assert versions_agents == [1, 2, 3, 4]

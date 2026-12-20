@@ -29,9 +29,13 @@ For each meaningful change: define acceptance criteria, implement one complete v
 
 A passing test suite is evidence, not proof that a system has zero defects. URI will report verified scope and known limitations honestly.
 
-## Initial status
+## Master architecture and execution map
 
-This README establishes the project charter only. Runtime services, model integrations, research collectors, agents, and user interfaces are not yet implemented. Technology choices must be reconciled with the full agreed requirements before they are locked in.
+The complete target architecture, dependency map, research lifecycle, connector catalogue, data model, threat model, testing strategy, phased delivery gates, and risk register are maintained in [`docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md`](docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md). This is a target-state plan; it does not imply that every listed subsystem is implemented.
+
+## Current implementation status
+
+The repository contains an early Python core: validated evidence records, SQLite persistence and metadata search, bounded allow-listed HTTPS text acquisition with DNS/IP pinning, multi-topic fetch coordination, validated research plans, a plan execution bridge, a durable research-attempt ledger, conservative HTML metadata extraction, scholarly metadata discovery (Crossref, arXiv, Europe PMC, OpenAlex), and a source-policy registry with scoped approvals, expiry and revocation. These are implemented code paths, not a complete research product. Production-mandatory policy wiring, network egress isolation, live provider validation, PubMed/HEPData/NASA/NIST/Materials Project connectors, PDF/scientific dataset ingestion, retrieval, evidence synthesis, model training, agent orchestration, user interfaces, and production operations remain incomplete. See `docs/IMPLEMENTED_CAPABILITIES_AND_STATUS.md`, `docs/REQUIREMENT_TRACEABILITY.md`, and `docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md` for verified scope and remaining gates.
 
 
 ## First implemented slice
@@ -46,3 +50,7 @@ python -m pytest
 ```
 
 The registry is not a web crawler, dataset downloader, model trainer, or complete URI platform. See docs/RESEARCH_EVIDENCE_REGISTRY.md for scope and limitations. CI is configured for Python 3.11–3.13; a CI run must pass before this slice is marked verified.
+
+## Source permissions and acquisition safety
+
+URI now includes an auditable source-policy registry (docs/SOURCE_POLICY_REGISTRY.md) that separates provider license claims from explicit operator-reviewed permission, scopes approval to metadata/full-text/dataset actions, expires and revokes approvals, and fails closed. Production wiring must make this registry mandatory and apply network egress restrictions; the optional compatibility hook is not production certification.

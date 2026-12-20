@@ -1,37 +1,44 @@
-"""SQLite persistence for URI evidence records."""
+"""SQLite persistence for URI evidence records and research attempts."""
 
 from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
+from typing import Any, Iterator
 from uuid import uuid4
-from typing import Any
 
 from .models import EvidenceRecord
 
 
 class SQLiteEvidenceStore:
-    """Small, dependency-free store with URL-level deduplication."""
+    """Dependency-free store with URL deduplication and append-only attempt history."""
 
     def __init__(self, database: str | Path) -> None:
         requested_database = str(database)
         self._uri = requested_database == ":memory:"
         self.database = (
             f"file:uri-evidence-{uuid4().hex}?mode=memory&cache=shared"
-            if self._uri
-            else requested_database
+            if self._uri else requested_database
         )
         self._anchor = sqlite3.connect(self.database, uri=True) if self._uri else None
         if not self._uri:
             Path(self.database).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        """Yield a configured connection and always close it after the transaction."""
         connection = sqlite3.connect(self.database, uri=self._uri, timeout=10)
         connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        return connection
+        try:
+            connection.execute("PRAGMA foreign_keys = ON")
+            with connection:
+                yield connection
+        finally:
+            connection.close()
 
     def _initialize(self) -> None:
         with self._connect() as db:
@@ -58,54 +65,147 @@ class SQLiteEvidenceStore:
                 "CREATE INDEX IF NOT EXISTS idx_evidence_retrieved "
                 "ON evidence_records(retrieved_at)"
             )
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS research_attempts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    topic TEXT NOT NULL,
+                    source_url TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    http_status INTEGER,
+                    content_type TEXT,
+                    bytes_received INTEGER NOT NULL CHECK (bytes_received >= 0),
+                    detail TEXT,
+                    retrieved_at TEXT NOT NULL,
+                    evidence_record_id INTEGER REFERENCES evidence_records(id)
+                )
+            """)
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_attempt_topic_time "
+                "ON research_attempts(topic, retrieved_at)"
+            )
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_attempt_url_time "
+                "ON research_attempts(source_url, retrieved_at)"
+            )
+
+    def _insert_evidence(self, db: sqlite3.Connection, record: EvidenceRecord) -> tuple[int, bool]:
+        metadata = json.dumps(record.metadata, sort_keys=True, separators=(",", ":"))
+        cursor = db.execute(
+            """INSERT OR IGNORE INTO evidence_records (
+                normalized_url, source_url, title, publisher, author,
+                published_at, retrieved_at, license_name, status, content, metadata_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                record.normalized_url, record.source_url, record.title.strip(),
+                record.publisher, record.author,
+                record.utc_iso(record.published_at) if record.published_at else None,
+                record.utc_iso(record.retrieved_at), record.license_name,
+                record.status.value, record.content, metadata,
+            ),
+        )
+        if cursor.rowcount == 1:
+            return int(cursor.lastrowid), True
+        existing = db.execute(
+            "SELECT id FROM evidence_records WHERE normalized_url = ?",
+            (record.normalized_url,),
+        ).fetchone()
+        if existing is None:
+            raise RuntimeError("duplicate insert ignored but original record was not found")
+        return int(existing["id"]), False
 
     def add(self, record: EvidenceRecord) -> tuple[int, bool]:
-        """Return (record_id, inserted); duplicates never overwrite earlier evidence."""
-        metadata = json.dumps(record.metadata, sort_keys=True, separators=(",", ":"))
+        """Return (record_id, inserted); duplicate URLs never overwrite earlier evidence."""
         with self._connect() as db:
+            return self._insert_evidence(db, record)
+
+    def record_research_attempt(
+        self, *, topic: str, source_url: str, status: str,
+        http_status: int | None, content_type: str | None,
+        bytes_received: int, detail: str | None, retrieved_at: datetime,
+        evidence: EvidenceRecord | None = None,
+    ) -> dict[str, int | bool | None]:
+        """Atomically persist one attempt and, when supplied, its evidence record."""
+        if not isinstance(topic, str) or not topic.strip():
+            raise ValueError("topic must be a non-empty string")
+        if not isinstance(source_url, str) or not source_url.strip():
+            raise ValueError("source_url must be a non-empty string")
+        if not isinstance(status, str) or not status.strip():
+            raise ValueError("status must be a non-empty string")
+        if isinstance(bytes_received, bool) or not isinstance(bytes_received, int) or bytes_received < 0:
+            raise ValueError("bytes_received must be a non-negative integer")
+        if http_status is not None and (
+            isinstance(http_status, bool) or not isinstance(http_status, int)
+            or not 100 <= http_status <= 599
+        ):
+            raise ValueError("http_status must be an integer between 100 and 599 or None")
+        for name, value in (("content_type", content_type), ("detail", detail)):
+            if value is not None and not isinstance(value, str):
+                raise TypeError(f"{name} must be a string or None")
+        if not isinstance(retrieved_at, datetime):
+            raise TypeError("retrieved_at must be a datetime")
+        if retrieved_at.tzinfo is None or retrieved_at.utcoffset() is None:
+            raise ValueError("retrieved_at must be timezone-aware")
+        if evidence is not None and not isinstance(evidence, EvidenceRecord):
+            raise TypeError("evidence must be an EvidenceRecord or None")
+        if evidence is not None and evidence.source_url != source_url:
+            raise ValueError("evidence source URL must match the attempt URL")
+        evidence_id = None
+        evidence_inserted = False
+        with self._connect() as db:
+            if evidence is not None:
+                evidence_id, evidence_inserted = self._insert_evidence(db, evidence)
             cursor = db.execute(
-                """INSERT OR IGNORE INTO evidence_records (
-                    normalized_url, source_url, title, publisher, author,
-                    published_at, retrieved_at, license_name, status, content, metadata_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                """INSERT INTO research_attempts (
+                    topic, source_url, status, http_status, content_type,
+                    bytes_received, detail, retrieved_at, evidence_record_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    record.normalized_url,
-                    record.source_url,
-                    record.title.strip(),
-                    record.publisher,
-                    record.author,
-                    record.utc_iso(record.published_at) if record.published_at else None,
-                    record.utc_iso(record.retrieved_at),
-                    record.license_name,
-                    record.status.value,
-                    record.content,
-                    metadata,
+                    topic.strip(), source_url, status, http_status, content_type,
+                    bytes_received, detail, EvidenceRecord.utc_iso(retrieved_at), evidence_id,
                 ),
             )
-            if cursor.rowcount == 1:
-                return int(cursor.lastrowid), True
-            existing = db.execute(
-                "SELECT id FROM evidence_records WHERE normalized_url = ?",
-                (record.normalized_url,),
-            ).fetchone()
-            if existing is None:
-                raise RuntimeError("duplicate insert was ignored but original record was not found")
-            return int(existing["id"]), False
+            attempt_id = int(cursor.lastrowid)
+        return {
+            "attempt_id": attempt_id,
+            "evidence_record_id": evidence_id,
+            "evidence_inserted": evidence_inserted,
+        }
+
+    def search_attempts(
+        self, *, topic: str | None = None, source_url: str | None = None,
+        status: str | None = None, limit: int = 50, offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValueError("offset must be a non-negative integer")
+        clauses, params = [], []
+        for column, value in (("topic", topic), ("source_url", source_url), ("status", status)):
+            if value is not None:
+                clauses.append(f"{column} = ?")
+                params.append(value)
+        sql = "SELECT * FROM research_attempts"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY retrieved_at DESC, id DESC LIMIT ? OFFSET ?"
+        params.extend((limit, offset))
+        with self._connect() as db:
+            return [dict(row) for row in db.execute(sql, params).fetchall()]
+
+    def attempt_count(self) -> int:
+        with self._connect() as db:
+            row = db.execute("SELECT COUNT(*) AS total FROM research_attempts").fetchone()
+        return int(row["total"])
 
     def search(
-        self,
-        query: str = "",
-        status: str | None = None,
-        limit: int = 20,
-        offset: int = 0,
+        self, query: str = "", status: str | None = None, limit: int = 20, offset: int = 0,
     ) -> list[dict[str, Any]]:
-        """Search indexed metadata with bounded pagination and optional status filter."""
         if not isinstance(query, str):
             raise TypeError("query must be a string")
-        if not 1 <= limit <= 100:
-            raise ValueError("limit must be between 1 and 100")
-        if offset < 0:
-            raise ValueError("offset must be non-negative")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValueError("offset must be a non-negative integer")
         allowed_statuses = {"metadata_only", "full_text", "structured_data"}
         if status is not None and status not in allowed_statuses:
             raise ValueError("unsupported evidence status")

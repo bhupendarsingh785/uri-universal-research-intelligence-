@@ -4,6 +4,15 @@ from .models import EvidenceRecord, EvidenceStatus
 from .service import EvidenceRegistry
 from .quality import EvidenceCompleteness, assess_completeness
 from .acquisition import AcquisitionResult, AcquisitionStatus, SourcePolicy, TextSourceFetcher
+from .research_plan import ResearchPlan, ResearchTopic
+from .research import MultiTopicResearchRunner, TopicSourceResult
+from .plan_runner import ResearchPlanRunner
+from .discovery import (
+    DiscoveredSource, CrossrefProvider, ArxivProvider, EuropePMCProvider,
+    OpenAlexProvider, PubMedProvider, SourceDiscovery,
+)
+from .source_policy import SourceAction, ReviewDecision, SourcePolicyRecord, SourcePolicyRegistry
+from .rate_limit import SQLiteRateLimiter
 
 __all__ = [
     "EvidenceRecord",
@@ -15,4 +24,21 @@ __all__ = [
     "AcquisitionStatus",
     "SourcePolicy",
     "TextSourceFetcher",
+    "ResearchPlan",
+    "ResearchTopic",
+    "MultiTopicResearchRunner",
+    "TopicSourceResult",
+    "ResearchPlanRunner",
+    "DiscoveredSource",
+    "CrossrefProvider",
+    "ArxivProvider",
+    "EuropePMCProvider",
+    "OpenAlexProvider",
+    "PubMedProvider",
+    "SourceDiscovery",
+    "SourceAction",
+    "ReviewDecision",
+    "SourcePolicyRecord",
+    "SourcePolicyRegistry",
+    "SQLiteRateLimiter",
 ]

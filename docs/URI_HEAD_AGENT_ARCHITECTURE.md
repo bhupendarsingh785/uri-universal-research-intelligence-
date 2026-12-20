@@ -52,7 +52,7 @@ The planner and executor are injected interfaces. This slice does **not** includ
 ## Required next stages
 
 - Extend the current SQLite schema migration lifecycle with backups, restore drills, and multi-process concurrency tests.
-- Add concrete provider adapters/model routing, budgets, timeouts, cancellation and fallback. The provider-independent `StructuredPlanner` and `StructuredAgentCreator` contracts exist; no live model provider or credentials are bundled.
+- Add concrete provider adapters/model routing, budgets, timeouts, cancellation and fallback. The provider-independent `StructuredPlanner` and `StructuredAgentCreator` contracts exist; a server-side OpenAI Responses adapter is included, but model ID and API key must be configured by deployment.
 - Add bounded parallel scheduling, cancellation, durable run checkpoints, retries and idempotency; the initial dependency-aware sequential DAG execution is now implemented.
 - Add scoped, expiring credentials and universal source-policy/network gateway integration for tool handlers.
 - Add sandboxed code generation, static analysis, tests, fuzzing and reproducible builds.
@@ -107,3 +107,13 @@ The model-driven creator can produce an extensible `AgentSpec`, but its model ad
 ## System health and maintenance planning
 
 `HealthMonitor` accepts named, side-effect-free probes from URI subsystems and returns a timestamped report with healthy/degraded/failed states. Probe exceptions are converted to bounded failure summaries without copying raw exception text into the report. `HeadAgent.inspect_health` records degraded/failed findings; `HeadAgent.maintain` invokes its planner only when a subsystem is not healthy. The resulting system-modification tasks still pass through the existing approval gate. Probes must be bounded and should not perform repair actions. Automatic scheduling, alert delivery, telemetry integrations and autonomous repair execution remain future work.
+
+
+## OpenAI model adapter
+
+`OpenAIResponsesClient` implements the provider-independent `complete(system_prompt, user_prompt, schema)` contract using the Responses API and strict JSON Schema output. It reads credentials only from a server-side environment variable (default `OPENAI_API_KEY`), requires an explicit model ID, sends `store=false`, applies request/response size and timeout limits, handles refusals/incomplete responses, rejects duplicate/non-finite JSON, and avoids logging provider response bodies or secrets. No API key is committed or supplied by this repository. OpenAI API usage is billed separately from ChatGPT; deployments must configure billing and budget controls.
+
+Official references reviewed:
+- Responses API create: https://developers.openai.com/api/reference/resources/responses/methods/create
+- Structured Outputs: https://developers.openai.com/api/docs/guides/structured-outputs
+- API authentication and key handling: https://developers.openai.com/api/reference/overview

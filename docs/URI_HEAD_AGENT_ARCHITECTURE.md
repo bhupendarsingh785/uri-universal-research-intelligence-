@@ -119,3 +119,5 @@ Official references reviewed:
 - API authentication and key handling: https://developers.openai.com/api/reference/overview
 
 `create_head_agent_runtime(...)` is the composition root: it wires the SQLite registry, model client, StructuredPlanner, StructuredAgentCreator, ToolRegistry and HealthMonitor without making a network call during startup. The deployment supplies its database path, model ID, API-key environment variable, trusted executor builder, and approval/verifier callbacks. Tools are registered by trusted application code after construction.
+
+The agent store uses a dedicated `agent_schema_migrations` table rather than the evidence store's `schema_migrations` table. This allows the agent and evidence subsystems to share one SQLite database file without their independent migration version numbers colliding; a regression test opens both stores against the same file.

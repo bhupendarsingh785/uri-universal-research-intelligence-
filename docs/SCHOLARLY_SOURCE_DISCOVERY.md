@@ -73,3 +73,28 @@ in a controlled integration environment.
 ## PubMed E-utilities adapter
 
 `PubMedProvider` uses sequential ESearch + ESummary requests for citation metadata. It maps PMID, DOI when available, title, authors, journal and publication date. The adapter includes configurable contact email and tool identifier plus optional API key. It does not fetch abstracts, full text, PDFs or bulk XML. Cross-process rate scheduling, 429-aware retry scheduling, live provider checks and full-text/PMC policy-specific acquisition are not implemented by this adapter. NCBI's current guidance and usage expectations must be rechecked before production: https://www.ncbi.nlm.nih.gov/home/about/policies/ and https://www.ncbi.nlm.nih.gov/books/NBK25501/.
+
+
+## Shared provider rate scheduling
+
+`SQLiteRateLimiter` provides atomic request-slot reservations in a file-backed SQLite database. Multiple URI worker processes coordinate only when they share the same database file. Each provider adapter accepts an optional `rate_limiter` implementing `wait(provider_name)` and reserves one slot before each outbound HTTP request; PubMed therefore reserves separately for ESearch and ESummary.
+
+Example (the intervals below are illustrative operator configuration, **not** published quota recommendations):
+
+```python
+from uri_core import SQLiteRateLimiter, PubMedProvider, OpenAlexProvider
+
+limiter = SQLiteRateLimiter(
+    "/var/lib/uri/provider-rate.sqlite3",
+    intervals={
+        "pubmed": configured_pubmed_interval_seconds,
+        "openalex": configured_openalex_interval_seconds,
+    },
+)
+pubmed = PubMedProvider(email="contact@example.org", rate_limiter=limiter)
+openalex = OpenAlexProvider(rate_limiter=limiter)
+```
+
+The operator must set intervals from each provider's current official policy and deployment-wide account/key configuration. No quota is hard-coded, and credentials are never rotated to evade limits. A reserved slot may be wasted if a worker crashes after reserving it; this is deliberately safer than issuing requests too early. Use a durable local/shared filesystem with SQLite locking semantics appropriate to the deployment; this is not a distributed scheduler for arbitrary network filesystems.
+
+**Current boundary:** this component performs proactive spacing only. It does not yet parse `Retry-After` into a shared cooldown, schedule HTTP 429 retries, coordinate provider credit budgets, or implement cursor pagination. Those remain explicit follow-up work. Without a configured limiter, adapters retain their previous behavior for backwards compatibility; production deployment must inject one into every worker.

@@ -106,3 +106,33 @@ def test_registry_rejects_mismatched_source_and_acquisition_url(tmp_path):
     with pytest.raises(ValueError, match="match"):
         registry.ingest_research_results((result,))
     assert registry.attempt_count() == 0
+
+def test_registry_extracts_html_metadata_and_does_not_store_markup(tmp_path):
+    registry = EvidenceRegistry(tmp_path / "uri.sqlite3")
+    url = "https://science.example/article"
+    html = """<html><head><title>Fallback</title>
+      <meta property="og:title" content="Quantum discovery">
+      <meta name="author" content="A. Researcher">
+      <meta property="og:site_name" content="Open Science">
+      <meta name="license" content="CC BY 4.0">
+    </head><body><article><p>Evidence-backed content.</p>
+      <script>ignore_this()</script></article></body></html>"""
+    result = TopicSourceResult(
+        topic="Quantum",
+        source_url=url,
+        acquisition=AcquisitionResult(
+            url=url, status=AcquisitionStatus.SUCCESS, http_status=200,
+            content_type="text/html", text=html, bytes_received=len(html.encode()),
+        ),
+    )
+
+    summary = registry.ingest_research_results((result,))
+    evidence = registry.get(summary["evidence_record_ids"][0])
+
+    assert evidence["title"] == "Quantum discovery"
+    assert evidence["author"] == "A. Researcher"
+    assert evidence["publisher"] == "Open Science"
+    assert evidence["license_name"] == "CC BY 4.0"
+    assert evidence["content"] == "Evidence-backed content."
+    assert "<html>" not in evidence["content"]
+    assert "ignore_this" not in evidence["content"]

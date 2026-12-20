@@ -104,3 +104,9 @@ def test_openai_adapter_can_drive_structured_planner(monkeypatch):
     planner = StructuredPlanner(OpenAIResponsesClient(model="model", api_key_env="URI_TEST_API_KEY"))
     tasks = planner("Research a new domain")
     assert tasks[0].capability == "any_new_field"
+
+
+def test_openai_adapter_redirect_handler_refuses_redirects():
+    from uri_core.openai_adapter import _NoRedirectHandler
+    handler = _NoRedirectHandler()
+    assert handler.redirect_request(None, None, 302, "Found", {}, "https://attacker.example") is None

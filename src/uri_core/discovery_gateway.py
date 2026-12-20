@@ -99,7 +99,8 @@ class DiscoveryGateway:
 
 def create_policy_enforced_discovery(
     *, source_policy_registry: SourcePolicyRegistry, mailto: str, email: str,
-    openalex_api_key: str | None = None, rate_limiter=None,
+    openalex_api_key: str | None = None, pubmed_api_key: str | None = None,
+    rate_limiter=None,
     allowed_hosts: frozenset[str] = DEFAULT_DISCOVERY_HOSTS,
     max_bytes: int = 2_000_000, timeout_seconds: float = 15.0,
     resolver: Callable | None = None,
@@ -118,6 +119,6 @@ def create_policy_enforced_discovery(
         ArxivProvider(timeout=timeout_seconds, opener=gateway, rate_limiter=rate_limiter),
         EuropePMCProvider(timeout=timeout_seconds, opener=gateway, rate_limiter=rate_limiter),
         OpenAlexProvider(mailto=mailto, api_key=openalex_api_key, timeout=timeout_seconds, opener=gateway, rate_limiter=rate_limiter),
-        PubMedProvider(email=email, api_key=None, timeout=timeout_seconds, opener=gateway, rate_limiter=rate_limiter),
+        PubMedProvider(email=email, api_key=pubmed_api_key, timeout=timeout_seconds, opener=gateway, rate_limiter=rate_limiter),
     )
     return SourceDiscovery(providers)

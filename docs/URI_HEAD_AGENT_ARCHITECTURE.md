@@ -53,7 +53,7 @@ The planner and executor are injected interfaces. This slice does **not** includ
 - Extend the current SQLite schema migration lifecycle with backups, restore drills, and multi-process concurrency tests.
 - Add model-router adapter with structured outputs, budgets, timeouts, cancellation and fallback.
 - Add task DAG, dependency resolution, bounded parallel scheduling, retries and idempotency.
-- Add typed tool registry with per-agent scoped credentials and universal source-policy/network gateway.
+- Add scoped, expiring credentials and universal source-policy/network gateway integration for tool handlers.
 - Add sandboxed code generation, static analysis, tests, fuzzing and reproducible builds.
 - Add health telemetry, anomaly detection, incident state, backup/restore and recovery drills.
 - Add memory retrieval with provenance, retention, correction and deletion.
@@ -74,3 +74,13 @@ The unit suite covers arbitrary capability names, factory creation, delegation, 
 `SQLiteAgentStore` now persists agent identity/specification, arbitrary capability names, tool labels, version, concurrency declaration, lifecycle state, task counters and append-only task/audit events. It has a schema version table and refuses a database created by a newer schema version. The registry can reload definitions after restart; executors are intentionally absent after reload and must be rebound through `AgentFactory.restore`. This avoids persisting arbitrary executable objects or silently running stale code.
 
 The store is a local single-node SQLite implementation. It is not yet a distributed multi-worker registry, encrypted multi-tenant memory service, or full backup/restore system. Those require separate deployment and operational verification.
+
+
+## Agent security research incorporated
+
+The tool boundary follows OWASP's agent security guidance: retrieved content and peer-agent output are untrusted; tool names are exact and pre-registered; agents receive per-agent allow-lists; input/output contracts are validated; high-impact tools require a separate approval callback; and invocations are audited. NIST's 2026 agent identity design discussion further motivates distinct agent identities, delegated authority attenuation, and short-lived/revocable authorization. URI's current code implements the exact tool allow-list and action approval boundary, but cryptographic agent identity, expiring credentials, signed delegation, and runtime revocation remain future gates.
+
+Research references:
+- OWASP AI Agent Security Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html
+- OWASP LLM03:2026 Excessive Agency: https://genai.owasp.org/llm2026/llm032026-excessive-agency/
+- NIST Design Tenets for Agent Identity Management Systems: https://www.nist.gov/blogs/cybersecurity-insights/design-tenets-agent-identity-management-systems

@@ -115,3 +115,13 @@ The user has discussed other projects including ASTRA and Toonistaan, with their
 ## 12. Requirement traceability
 
 Assign stable IDs to requirements. For each ID record: design section, implementation path, tests, status, evidence/commit, and known limitations. Status values: Not started, In progress, Blocked, Implemented, Verified, Released. Never mark a requirement Verified without evidence.
+
+## 13. Source policy and rights governance (P0)
+
+- URI MUST deny acquisition by default unless a current, explicit, operator-reviewed policy authorizes the exact host and requested action.
+- Metadata discovery, robots directives, public availability, and provider-reported license labels MUST NOT be interpreted as legal permission.
+- Policy scope MUST distinguish metadata, full-text, and dataset actions; permission for one action MUST NOT imply permission for another.
+- Each policy decision MUST retain provider, normalized exact host, terms URL, review time, expiry, reviewer, decision, permitted actions, permission basis, attribution obligation, and untrusted provider license claim.
+- Policies MUST support revocation with an append-only event history; expired, future-dated, denied, revoked, or missing policies MUST fail closed.
+- Acquisition MUST consult the policy registry before network activity when registry enforcement is configured. Production deployments MUST make registry enforcement mandatory and add network egress restrictions.
+- Policy evaluation is an operational control, not legal advice or an automated license determination.

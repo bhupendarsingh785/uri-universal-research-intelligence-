@@ -1,5 +1,3 @@
-from datetime import timezone
-
 from uri_core.metadata import extract_html_page
 
 

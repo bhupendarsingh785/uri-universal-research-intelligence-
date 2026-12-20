@@ -82,7 +82,7 @@ class OpenAIResponsesClient:
         api_key = os.environ.get(self.api_key_env)
         if not api_key:
             raise ModelProviderError(f"missing server-side credential: {self.api_key_env}")
-        if any(char in api_key for char in "\\r\\n"):
+        if any(char in api_key for char in "\r\n"):
             raise ModelProviderError("server-side credential has invalid header characters")
         payload = {
             "model": self.model,

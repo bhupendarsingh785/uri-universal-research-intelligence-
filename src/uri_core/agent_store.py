@@ -15,7 +15,7 @@ from uuid import uuid4
 class SQLiteAgentStore:
     """Versioned durable agent metadata store; executable code is never persisted."""
 
-    CURRENT_SCHEMA_VERSION = 2
+    CURRENT_SCHEMA_VERSION = 3
 
     def __init__(self, database: str | Path) -> None:
         requested = str(database)
@@ -99,6 +99,36 @@ class SQLiteAgentStore:
                     CREATE INDEX idx_agent_memory_lookup
                         ON agent_memory(owner_agent_id, namespace, memory_key, memory_id);
                     INSERT INTO agent_schema_migrations(version) VALUES (2);
+                """)
+            if version < 3:
+                db.executescript("""
+                    CREATE TABLE agent_task_runs (
+                        task_run_id TEXT PRIMARY KEY,
+                        run_id TEXT NOT NULL,
+                        task_id TEXT,
+                        idempotency_key TEXT UNIQUE,
+                        agent_id TEXT,
+                        goal TEXT NOT NULL,
+                        capability TEXT NOT NULL,
+                        action_class TEXT NOT NULL,
+                        dependencies_json TEXT NOT NULL,
+                        state TEXT NOT NULL CHECK(state IN (
+                            'pending','running','succeeded','failed','blocked','cancelled','interrupted'
+                        )),
+                        attempt_count INTEGER NOT NULL DEFAULT 0 CHECK(attempt_count >= 0),
+                        max_attempts INTEGER NOT NULL CHECK(max_attempts > 0),
+                        output_json TEXT,
+                        error TEXT,
+                        cancellation_requested INTEGER NOT NULL DEFAULT 0 CHECK(cancellation_requested IN (0,1)),
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        started_at TEXT,
+                        finished_at TEXT,
+                        FOREIGN KEY(agent_id) REFERENCES agents(agent_id)
+                    );
+                    CREATE INDEX idx_agent_task_runs_run ON agent_task_runs(run_id, created_at, task_run_id);
+                    CREATE INDEX idx_agent_task_runs_state ON agent_task_runs(state, updated_at);
+                    INSERT INTO agent_schema_migrations(version) VALUES (3);
                 """)
             db.commit()
 
@@ -309,6 +339,174 @@ class SQLiteAgentStore:
             ))
         return memory_id
 
+
+
+    @staticmethod
+    def _task_run_dict(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "task_run_id": row["task_run_id"], "run_id": row["run_id"],
+            "task_id": row["task_id"], "idempotency_key": row["idempotency_key"],
+            "agent_id": row["agent_id"], "goal": row["goal"],
+            "capability": row["capability"], "action_class": row["action_class"],
+            "dependencies": tuple(json.loads(row["dependencies_json"])),
+            "state": row["state"], "attempt_count": row["attempt_count"],
+            "max_attempts": row["max_attempts"],
+            "output": json.loads(row["output_json"]) if row["output_json"] is not None else None,
+            "error": row["error"], "cancellation_requested": bool(row["cancellation_requested"]),
+            "created_at": row["created_at"], "updated_at": row["updated_at"],
+            "started_at": row["started_at"], "finished_at": row["finished_at"],
+        }
+
+    @staticmethod
+    def _task_json(value: Any, field: str, limit: int = 262144) -> str:
+        try:
+            encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{field} must be finite JSON data") from exc
+        if len(encoded.encode("utf-8")) > limit:
+            raise ValueError(f"{field} exceeds {limit} bytes")
+        return encoded
+
+    def create_task_run(self, *, run_id: str, goal: str, capability: str,
+                        action_class: str, dependencies: tuple[str, ...] = (),
+                        agent_id: str | None = None, idempotency_key: str | None = None,
+                        max_attempts: int = 1) -> dict[str, Any]:
+        """Persist a pending task before execution; reuse only exact idempotent requests."""
+        for name, value, maximum in (("run_id", run_id, 200), ("goal", goal, 12000),
+                                     ("capability", capability, 300), ("action_class", action_class, 80)):
+            if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+                raise ValueError(f"{name} must be a non-empty string of at most {maximum} characters")
+        if idempotency_key is not None and (not isinstance(idempotency_key, str)
+                or not idempotency_key.strip() or len(idempotency_key) > 200):
+            raise ValueError("idempotency_key must be a non-empty string of at most 200 characters or None")
+        if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or not 1 <= max_attempts <= 20:
+            raise ValueError("max_attempts must be an integer between 1 and 20")
+        if not isinstance(dependencies, tuple) or any(not isinstance(x, str) or not x.strip() for x in dependencies):
+            raise ValueError("dependencies must be a tuple of non-empty task IDs")
+        deps = self._task_json(list(dict.fromkeys(dependencies)), "dependencies", 16000)
+        task_run_id = str(uuid4())
+        with self._connect() as db:
+            if agent_id is not None and db.execute("SELECT 1 FROM agents WHERE agent_id=?", (agent_id,)).fetchone() is None:
+                raise KeyError(f"unknown task agent: {agent_id}")
+            if idempotency_key is not None:
+                old = db.execute("SELECT * FROM agent_task_runs WHERE idempotency_key=?", (idempotency_key,)).fetchone()
+                if old is not None:
+                    same = (old["run_id"] == run_id.strip() and old["goal"] == goal.strip()
+                            and old["capability"] == capability.strip() and old["action_class"] == action_class.strip()
+                            and old["dependencies_json"] == deps and old["agent_id"] == agent_id)
+                    if not same:
+                        raise ValueError("idempotency_key was already used for a different task")
+                    return self._task_run_dict(old)
+            db.execute("""INSERT INTO agent_task_runs(task_run_id,run_id,idempotency_key,agent_id,
+                goal,capability,action_class,dependencies_json,state,max_attempts)
+                VALUES(?,?,?,?,?,?,?,?, 'pending',?)""",
+                (task_run_id,run_id.strip(),idempotency_key,agent_id,goal.strip(),capability.strip(),
+                 action_class.strip(),deps,max_attempts))
+            db.execute("""INSERT INTO agent_events(event_type,agent_id,task_goal,details_json)
+                VALUES('task_run_created',?,?,?)""",
+                (agent_id,goal.strip(),json.dumps({"task_run_id":task_run_id,"run_id":run_id.strip()})))
+            row = db.execute("SELECT * FROM agent_task_runs WHERE task_run_id=?", (task_run_id,)).fetchone()
+        return self._task_run_dict(row)
+
+    def get_task_run(self, task_run_id: str) -> dict[str, Any]:
+        if not isinstance(task_run_id, str) or not task_run_id.strip():
+            raise ValueError("task_run_id must be a non-empty string")
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM agent_task_runs WHERE task_run_id=?", (task_run_id,)).fetchone()
+        if row is None:
+            raise KeyError(f"unknown task run: {task_run_id}")
+        return self._task_run_dict(row)
+
+    def list_task_runs(self, *, run_id: str | None = None, state: str | None = None,
+                       limit: int = 100) -> tuple[dict[str, Any], ...]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("limit must be an integer between 1 and 1000")
+        if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
+            raise ValueError("run_id must be a non-empty string or None")
+        allowed = {"pending","running","succeeded","failed","blocked","cancelled","interrupted"}
+        if state is not None and state not in allowed:
+            raise ValueError("unsupported task state")
+        clauses, params = [], []
+        if run_id is not None: clauses.append("run_id=?"); params.append(run_id)
+        if state is not None: clauses.append("state=?"); params.append(state)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        params.append(limit)
+        with self._connect() as db:
+            rows = db.execute("SELECT * FROM agent_task_runs"+where+
+                " ORDER BY created_at,task_run_id LIMIT ?", params).fetchall()
+        return tuple(self._task_run_dict(row) for row in rows)
+
+    def transition_task_run(self, task_run_id: str, *, state: str, expected_state: str,
+                            agent_id: str | None = None, output: Any = None,
+                            error: str | None = None) -> dict[str, Any]:
+        transitions = {"pending":{"running","blocked","cancelled"},
+            "running":{"succeeded","failed","cancelled","interrupted"},
+            "interrupted":{"pending","cancelled"},"failed":{"pending","cancelled"},
+            "blocked":{"pending","cancelled"},"succeeded":set(),"cancelled":set()}
+        if expected_state not in transitions or state not in transitions[expected_state]:
+            raise ValueError("invalid task state transition")
+        if error is not None and (not isinstance(error,str) or len(error)>12000):
+            raise ValueError("error must be a string of at most 12000 characters or None")
+        encoded = None if output is None else self._task_json(output,"output")
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM agent_task_runs WHERE task_run_id=?", (task_run_id,)).fetchone()
+            if row is None: raise KeyError(f"unknown task run: {task_run_id}")
+            if row["state"] != expected_state:
+                raise RuntimeError(f"task state changed concurrently: expected {expected_state}, found {row['state']}")
+            if state == "running" and row["attempt_count"] >= row["max_attempts"]:
+                raise RuntimeError("task retry limit exhausted")
+            if agent_id is not None and db.execute("SELECT 1 FROM agents WHERE agent_id=?", (agent_id,)).fetchone() is None:
+                raise KeyError(f"unknown task agent: {agent_id}")
+            inc = 1 if state == "running" else 0
+            started = ",started_at=COALESCE(started_at,CURRENT_TIMESTAMP)" if state == "running" else ""
+            finished = ",finished_at=CURRENT_TIMESTAMP" if state in {"succeeded","failed","blocked","cancelled"} else ""
+            cur = db.execute(f"""UPDATE agent_task_runs SET state=?,agent_id=COALESCE(?,agent_id),
+                attempt_count=attempt_count+?,output_json=?,error=?,updated_at=CURRENT_TIMESTAMP
+                {started}{finished} WHERE task_run_id=? AND state=?""",
+                (state,agent_id,inc,encoded,error,task_run_id,expected_state))
+            if cur.rowcount != 1: raise RuntimeError("task state transition lost a concurrency race")
+            db.execute("""INSERT INTO agent_events(event_type,agent_id,task_goal,details_json)
+                VALUES(?,?,?,?)""",("task_run_"+state,agent_id or row["agent_id"],row["goal"],
+                json.dumps({"task_run_id":task_run_id,"attempt":row["attempt_count"]+inc})))
+            updated = db.execute("SELECT * FROM agent_task_runs WHERE task_run_id=?", (task_run_id,)).fetchone()
+        return self._task_run_dict(updated)
+
+    def request_task_cancellation(self, task_run_id: str) -> dict[str, Any]:
+        with self._connect() as db:
+            cur = db.execute("""UPDATE agent_task_runs SET cancellation_requested=1,
+                state=CASE WHEN state='pending' THEN 'cancelled' ELSE state END,
+                finished_at=CASE WHEN state='pending' THEN CURRENT_TIMESTAMP ELSE finished_at END,
+                updated_at=CURRENT_TIMESTAMP WHERE task_run_id=? AND state IN ('pending','running')""",
+                (task_run_id,))
+            if cur.rowcount != 1:
+                raise RuntimeError("task is not pending or running, or cancellation was already requested")
+            row = db.execute("SELECT * FROM agent_task_runs WHERE task_run_id=?", (task_run_id,)).fetchone()
+            db.execute("""INSERT INTO agent_events(event_type,agent_id,task_goal,details_json)
+                VALUES('task_cancellation_requested',?,?,?)""",
+                (row["agent_id"],row["goal"],json.dumps({"task_run_id":task_run_id})))
+        return self._task_run_dict(row)
+
+    def recover_interrupted_task_runs(self) -> int:
+        """Mark crash-left running tasks interrupted; never replay them automatically."""
+        with self._connect() as db:
+            rows = db.execute("SELECT task_run_id,agent_id,goal FROM agent_task_runs WHERE state='running'").fetchall()
+            db.execute("""UPDATE agent_task_runs SET state='interrupted',
+                error='process ended before completion; explicit recovery decision required',
+                updated_at=CURRENT_TIMESTAMP WHERE state='running'""")
+            for row in rows:
+                db.execute("""INSERT INTO agent_events(event_type,agent_id,task_goal,details_json)
+                    VALUES('task_run_interrupted',?,?,?)""",
+                    (row["agent_id"],row["goal"],json.dumps({"task_run_id":row["task_run_id"]})))
+        return len(rows)
+
+    def resume_task_run(self, task_run_id: str) -> dict[str, Any]:
+        current = self.get_task_run(task_run_id)
+        if current["action_class"] in {"external_side_effect","destructive"}:
+            raise PermissionError("external/destructive tasks cannot be automatically resumed")
+        if current["attempt_count"] >= current["max_attempts"]:
+            raise RuntimeError("task retry limit exhausted")
+        return self.transition_task_run(task_run_id,state="pending",expected_state=current["state"],
+            error="explicitly requeued; executor must independently establish idempotency")
 
     def verify_integrity(self) -> bool:
         with self._connect() as db:

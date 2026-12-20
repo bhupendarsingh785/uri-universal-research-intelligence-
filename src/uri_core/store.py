@@ -58,9 +58,9 @@ class SQLiteEvidenceStore:
             current = db.execute(
                 "SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations"
             ).fetchone()["version"]
-            if current > 2:
+            if current > 3:
                 raise RuntimeError(
-                    f"database schema version {current} is newer than this URI core supports (2)"
+                    f"database schema version {current} is newer than this URI core supports (3)"
                 )
             db.execute("""
                 CREATE TABLE IF NOT EXISTS evidence_records (
@@ -161,6 +161,66 @@ class SQLiteEvidenceStore:
                         row["status"], row["content"], row["metadata_json"],
                     ))
                 db.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (2)")
+            if current < 3:
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS research_claims (
+                        claim_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        text TEXT NOT NULL,
+                        claim_type TEXT NOT NULL CHECK (
+                            claim_type IN ('fact','inference','calculation','hypothesis','recommendation')
+                        ),
+                        confidence REAL CHECK(confidence IS NULL OR (confidence >= 0 AND confidence <= 1)),
+                        uncertainty_note TEXT,
+                        status TEXT NOT NULL CHECK (
+                            status IN ('draft','verified','rejected','conflicted','needs_review')
+                        ) DEFAULT 'draft',
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                """)
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS claim_evidence_links (
+                        link_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        claim_id INTEGER NOT NULL REFERENCES research_claims(claim_id),
+                        evidence_record_id INTEGER NOT NULL REFERENCES evidence_records(id),
+                        evidence_version INTEGER NOT NULL CHECK(evidence_version >= 1),
+                        relation TEXT NOT NULL CHECK(relation IN ('supports','contradicts','context')),
+                        quote TEXT,
+                        start_offset INTEGER,
+                        end_offset INTEGER,
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        CHECK (
+                            (quote IS NULL AND start_offset IS NULL AND end_offset IS NULL)
+                            OR (quote IS NOT NULL AND start_offset >= 0 AND end_offset > start_offset)
+                        ),
+                        UNIQUE(claim_id,evidence_record_id,evidence_version,relation,quote)
+                    )
+                """)
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS claim_verifications (
+                        verification_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        claim_id INTEGER NOT NULL REFERENCES research_claims(claim_id),
+                        verifier TEXT NOT NULL,
+                        status TEXT NOT NULL CHECK(status IN ('verified','rejected','needs_review')),
+                        rationale TEXT NOT NULL,
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                """)
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS claim_conflicts (
+                        conflict_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        claim_id INTEGER NOT NULL REFERENCES research_claims(claim_id),
+                        other_claim_id INTEGER NOT NULL REFERENCES research_claims(claim_id),
+                        relationship TEXT NOT NULL CHECK(relationship IN ('contradicts','related')),
+                        rationale TEXT NOT NULL,
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        CHECK(claim_id != other_claim_id),
+                        UNIQUE(claim_id,other_claim_id,relationship)
+                    )
+                """)
+                db.execute("CREATE INDEX IF NOT EXISTS idx_claim_evidence_claim ON claim_evidence_links(claim_id)")
+                db.execute("CREATE INDEX IF NOT EXISTS idx_claim_evidence_record ON claim_evidence_links(evidence_record_id,evidence_version)")
+                db.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (3)")
 
     def _insert_evidence(self, db: sqlite3.Connection, record: EvidenceRecord) -> tuple[int, bool]:
         metadata = json.dumps(json_compatible(record.metadata), sort_keys=True, separators=(",", ":"), allow_nan=False)

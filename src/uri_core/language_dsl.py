@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 
 from .research_plan import ResearchPlan, ResearchTopic
+from .plan_runner import ResearchPlanRunner
 
 
 LANGUAGE_NAME = "URI Research Plan DSL"
@@ -164,3 +165,12 @@ def compile_research_plan(source: str, *, max_topics: int = 64) -> ResearchPlan:
         raise ValueError("max_topics must be an integer between 1 and 256")
     tokens = tokenize(source)
     return _Parser(tokens, max_topics).parse()
+
+
+
+def execute_research_plan_dsl(source: str, runner: ResearchPlanRunner):
+    """Compile DSL source and execute it only through an injected policy-aware runner."""
+    if not isinstance(runner, ResearchPlanRunner):
+        raise TypeError("runner must be a ResearchPlanRunner")
+    plan = compile_research_plan(source)
+    return runner.run(plan)

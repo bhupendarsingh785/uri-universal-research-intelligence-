@@ -28,6 +28,7 @@ from .head_runtime import HeadAgentRuntime, create_head_agent_runtime
 from .synthesis import ClaimRegistry, ClaimType, EvidenceRelation, VerificationStatus
 from .language_dsl import LANGUAGE_GRAMMAR, LANGUAGE_NAME, LANGUAGE_VERSION, LanguageSyntaxError, compile_research_plan, execute_research_plan_dsl, tokenize
 from .parallel import ParallelHeadAgent
+from .run_status import TaskRunSummary, summarize_task_run
 
 __all__ = [
     "EvidenceRecord", "EvidenceStatus", "EvidenceRegistry",
@@ -51,5 +52,5 @@ __all__ = [
     "create_head_agent_runtime", "ClaimRegistry", "ClaimType", "EvidenceRelation",
     "VerificationStatus", "LANGUAGE_GRAMMAR", "LANGUAGE_NAME", "LANGUAGE_VERSION",
     "LanguageSyntaxError", "compile_research_plan", "execute_research_plan_dsl",
-    "tokenize", "ParallelHeadAgent",
+    "tokenize", "ParallelHeadAgent", "TaskRunSummary", "summarize_task_run",
 ]

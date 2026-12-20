@@ -396,3 +396,44 @@ def test_pubmed_sends_api_key_without_exposing_it_in_user_agent():
     PubMedProvider(email="dev@example.org", api_key="secret-token", opener=opener).search("test")
     assert "api_key=secret-token" in calls[0].full_url
     assert "secret-token" not in calls[0].get_header("User-agent")
+
+def test_pubmed_uses_shared_rate_limiter_before_each_http_request():
+    search = {"esearchresult": {"idlist": ["12345"]}}
+    summary = {"result": {"uids": ["12345"], "12345": {
+        "uid": "12345", "title": "A PubMed result", "authors": []
+    }}}
+    waits = []
+    calls = []
+
+    class Limiter:
+        def wait(self, provider):
+            waits.append(provider)
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        payload = search if "esearch.fcgi" in request.full_url else summary
+        return FakeResponse(json.dumps(payload).encode())
+
+    records = PubMedProvider(
+        email="dev@example.org", opener=opener, rate_limiter=Limiter()
+    ).search("test")
+    assert len(records) == 1
+    assert waits == ["pubmed", "pubmed"]
+    assert len(calls) == 2
+
+
+def test_provider_rejects_invalid_rate_limiter_before_network():
+    called = []
+    provider = OpenAlexProvider(
+        opener=lambda request, timeout: called.append(request) or FakeResponse(b'{"results": []}'),
+        rate_limiter=object(),
+    )
+    with pytest.raises(TypeError, match="wait"):
+        provider.search("test")
+    assert called == []
+
+
+def test_rate_limiter_is_exported_from_public_package():
+    from uri_core import SQLiteRateLimiter as PublicRateLimiter
+    from uri_core.rate_limit import SQLiteRateLimiter
+    assert PublicRateLimiter is SQLiteRateLimiter

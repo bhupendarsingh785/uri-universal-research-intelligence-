@@ -193,3 +193,15 @@ The following stable requirements extend REQ-RESEARCH-CREATE-005/006. They are n
 - Data collection, retrieval, model inference, fine-tuning and pretraining remain distinct. Creating a language does not mean URI has trained its underlying model.
 
 See `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md` for REQ-LANG-001..014 definitions, minimum vertical slice, release levels and acceptance gates.
+
+
+## 18. Durable task execution and recovery (P0)
+
+- **REQ-TASK-001 — Durable task ledger:** Persist each task before execution with run/task identity, goal, capability, action class, dependencies, owner, state, attempts, timestamps, bounded output/error, and audit linkage.
+- **REQ-TASK-002 — Atomic lifecycle:** Enforce explicit state transitions with compare-and-set semantics. Concurrent or stale transitions MUST fail closed.
+- **REQ-TASK-003 — Idempotency:** Support caller-supplied idempotency keys. Reuse is permitted only when the immutable task request matches exactly; key reuse for a different request MUST be rejected.
+- **REQ-TASK-004 — Crash recovery:** Detect tasks left running after process interruption and mark them interrupted. Never replay them automatically.
+- **REQ-TASK-005 — Safe resume:** Resume requires an explicit recovery decision, remaining retry budget, and a safe action class. External side effects and destructive operations MUST NOT be automatically replayed.
+- **REQ-TASK-006 — Cancellation:** Persist cancellation requests. Pending tasks may be cancelled immediately; running executors must cooperatively observe the cancellation request and stop safely.
+- **REQ-TASK-007 — Verification:** Test migration from existing databases, persistence across restart, invalid transitions, concurrent transition races, idempotency conflicts, crash recovery, cancellation, retry exhaustion, and unsafe-replay denial.
+- **REQ-TASK-008 — Orchestrator integration:** HeadAgent execution MUST create and transition durable task records and expose run status/recovery. A task-store primitive alone does not satisfy this requirement.

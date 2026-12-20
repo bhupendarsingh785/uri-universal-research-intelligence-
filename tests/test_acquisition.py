@@ -10,6 +10,10 @@ from uri_core.acquisition import (
     SourcePolicy,
     TextSourceFetcher,
 )
+from uri_core.source_policy import (
+    ReviewDecision, SourceAction, SourcePolicyRecord, SourcePolicyRegistry,
+)
+from datetime import datetime, timedelta, timezone
 
 
 class FakeResponse:
@@ -345,3 +349,46 @@ def test_blocks_ambiguous_or_whitespace_urls_before_dns(url):
         policy(), resolver=lambda *a, **k: pytest.fail("DNS must not be queried")
     )
     assert fetcher.fetch(url).status is AcquisitionStatus.BLOCKED
+
+
+def test_fetcher_enforces_injected_source_policy_before_network(tmp_path):
+    now = datetime.now(timezone.utc)
+    registry = SourcePolicyRegistry(tmp_path / "source-policy.sqlite")
+    registry.add(SourcePolicyRecord(
+        provider="Example", host="research.example",
+        terms_url="https://research.example/terms",
+        reviewed_at=now - timedelta(minutes=1),
+        expires_at=now + timedelta(days=1),
+        reviewed_by="operator", decision=ReviewDecision.APPROVED,
+        allowed_actions=frozenset({SourceAction.METADATA}),
+        permission_basis="Metadata-only operator review.",
+    ))
+    fetcher = TextSourceFetcher(
+        policy(),
+        opener_factory=lambda *_: pytest.fail("network must not run for denied full text"),
+        source_policy_registry=registry,
+        source_action=SourceAction.FULL_TEXT,
+    )
+    result = fetcher.fetch("https://research.example/paper")
+    assert result.status is AcquisitionStatus.BLOCKED
+    assert "source policy denied" in result.detail
+
+
+def test_fetcher_allows_only_the_action_approved_by_registry(tmp_path):
+    now = datetime.now(timezone.utc)
+    registry = SourcePolicyRegistry(tmp_path / "source-policy.sqlite")
+    registry.add(SourcePolicyRecord(
+        provider="Example", host="research.example",
+        terms_url="https://research.example/terms",
+        reviewed_at=now - timedelta(minutes=1),
+        expires_at=now + timedelta(days=1),
+        reviewed_by="operator", decision=ReviewDecision.APPROVED,
+        allowed_actions=frozenset({SourceAction.METADATA}),
+        permission_basis="Metadata-only operator review.",
+    ))
+    opener = FakeOpener(FakeResponse(b"metadata"))
+    fetcher = TextSourceFetcher(
+        policy(), opener_factory=lambda *_: opener,
+        source_policy_registry=registry, source_action=SourceAction.METADATA,
+    )
+    assert fetcher.fetch("https://research.example/paper").status is AcquisitionStatus.SUCCESS

@@ -32,3 +32,5 @@ Web crawling/connectors, robots and license policy enforcement, full dataset dow
 
 
 | REQ-EVD-PERSIST-001 | Persist research-run outcomes and successful acquired text with provenance | Research Plan → Runner integration | `EvidenceRegistry.ingest_research_results`, `SQLiteEvidenceStore.record_research_attempt` | `tests/test_research_persistence.py`: successful full-text linkage, blocked/network failure ledger, repeat attempt plus URL deduplication, URL mismatch rejection | Implemented; CI pending | Branch `uri/research-plan-contract`; commit `0c964a307f2d77a27b44363283d007c62704b081`; no merge/release claim |
+
+| REQ-META-HTML-001 | Extract conservative metadata and visible text from fetched HTML without executing scripts | Research provenance and evidence normalization | `uri_core.metadata.extract_html_page`; integrated in `EvidenceRegistry.ingest_research_results` | `tests/test_metadata.py`; HTML persistence regression in `tests/test_research_persistence.py` | Implemented; CI verification pending | Branch `uri/research-plan-contract`; commits `b52b328`, `1fbaf15`, `9045742`, `98feee0`, `61cbe01` |

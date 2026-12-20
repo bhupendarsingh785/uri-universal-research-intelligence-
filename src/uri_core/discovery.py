@@ -8,7 +8,8 @@ from __future__ import annotations
 import json
 import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
+from defusedxml import ElementTree as ET
+from defusedxml.common import DefusedXmlException
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable, Protocol
@@ -208,7 +209,10 @@ class ArxivProvider:
         _wait_for_rate_slot(self._rate_limiter, self.name)
         with self._opener(request, timeout=self.timeout) as response:
             raw = _read_bounded(response, "arXiv")
-        root = ET.fromstring(raw)
+        try:
+            root = ET.fromstring(raw)
+        except DefusedXmlException:
+            raise ValueError("arXiv returned XML with forbidden DTD/entity constructs") from None
         results = []
         for entry in root.findall("atom:entry", self._NS)[:limit]:
             identifier = entry.findtext("atom:id", default="", namespaces=self._NS).strip()

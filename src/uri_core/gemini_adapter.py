@@ -67,7 +67,8 @@ class GeminiGenerateContentClient:
             "x-goog-api-key":api_key,
         },method="POST")
         try:
-            with urlopen(request,timeout=self.timeout_seconds) as response:
+            # Fixed HTTPS Google endpoint; request scheme is not user-controlled.
+            with urlopen(request,timeout=self.timeout_seconds) as response:  # nosec B310
                 raw=response.read(self.max_response_bytes+1)
         except HTTPError as exc:
             raise ModelProviderError(

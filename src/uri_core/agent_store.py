@@ -202,10 +202,14 @@ class SQLiteAgentStore:
 
     def record_task(self, agent_id: str, *, success: bool, task_goal: str, error: str | None = None) -> None:
         with self._connect() as db:
-            column = "completed_tasks" if success else "failed_tasks"
-            cursor = db.execute(
-                f"UPDATE agents SET {column}={column}+1, updated_at=CURRENT_TIMESTAMP WHERE agent_id=?",
-                (agent_id,))
+            if success:
+                cursor = db.execute(
+                    "UPDATE agents SET completed_tasks=completed_tasks+1, updated_at=CURRENT_TIMESTAMP WHERE agent_id=?",
+                    (agent_id,))
+            else:
+                cursor = db.execute(
+                    "UPDATE agents SET failed_tasks=failed_tasks+1, updated_at=CURRENT_TIMESTAMP WHERE agent_id=?",
+                    (agent_id,))
             if cursor.rowcount != 1:
                 raise KeyError(f"unknown persisted agent: {agent_id}")
             db.execute("""INSERT INTO agent_events(event_type,agent_id,task_goal,details_json)
@@ -295,33 +299,32 @@ class SQLiteAgentStore:
             raise ValueError("namespace must be a non-empty string")
         if key is not None and (not isinstance(key, str) or not key.strip()):
             raise ValueError("key must be a non-empty string or None")
+        if not isinstance(include_untrusted, bool):
+            raise TypeError("include_untrusted must be a boolean")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
             raise ValueError("limit must be an integer between 1 and 1000")
         now = datetime.now(timezone.utc).isoformat()
-        trust_clause = "" if include_untrusted else "AND m.trust_level != 'untrusted'"
-        key_clause = "AND m.memory_key=?" if key is not None else ""
-        if owner_agent_id is None:
-            scope_clause = "m.owner_agent_id IS NULL"
-            params: list[Any] = [namespace.strip(), now]
-        else:
-            scope_clause = """(m.owner_agent_id=? OR (
-                m.owner_agent_id IS NULL AND NOT EXISTS (
-                    SELECT 1 FROM agent_memory own
-                    WHERE own.owner_agent_id=? AND own.namespace=m.namespace
-                    AND own.memory_key=m.memory_key
-                )) )"""
-            params = [namespace.strip(), owner_agent_id, owner_agent_id, now]
-        if key is not None:
-            params.append(key.strip())
-        params.append(limit)
-        sql = f"""SELECT m.* FROM agent_memory m
-            WHERE m.namespace=? AND {scope_clause}
+        sql = """SELECT m.* FROM agent_memory m
+            WHERE m.namespace=?
+            AND ((? IS NULL AND m.owner_agent_id IS NULL) OR
+                 (? IS NOT NULL AND (m.owner_agent_id=? OR (
+                    m.owner_agent_id IS NULL AND NOT EXISTS (
+                        SELECT 1 FROM agent_memory own
+                        WHERE own.owner_agent_id=? AND own.namespace=m.namespace
+                        AND own.memory_key=m.memory_key
+                    ))))
             AND m.memory_id=(SELECT MAX(v.memory_id) FROM agent_memory v
                 WHERE v.namespace=m.namespace AND v.memory_key=m.memory_key
                 AND v.owner_agent_id IS m.owner_agent_id)
             AND (m.expires_at IS NULL OR m.expires_at>?)
-            AND m.is_tombstone=0 {trust_clause} {key_clause}
+            AND m.is_tombstone=0
+            AND (?=1 OR m.trust_level != 'untrusted')
+            AND (? IS NULL OR m.memory_key=?)
             ORDER BY m.memory_id DESC LIMIT ?"""
+        params = (namespace.strip(), owner_agent_id, owner_agent_id, owner_agent_id,
+                  owner_agent_id, now, int(include_untrusted),
+                  key.strip() if key is not None else None,
+                  key.strip() if key is not None else None, limit)
         with self._connect() as db:
             rows = db.execute(sql, params).fetchall()
         return tuple({
@@ -460,14 +463,11 @@ class SQLiteAgentStore:
         allowed = {"pending","running","succeeded","failed","blocked","cancelled","interrupted"}
         if state is not None and state not in allowed:
             raise ValueError("unsupported task state")
-        clauses, params = [], []
-        if run_id is not None: clauses.append("run_id=?"); params.append(run_id)
-        if state is not None: clauses.append("state=?"); params.append(state)
-        where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        params.append(limit)
+        params = (run_id, run_id, state, state, limit)
         with self._connect() as db:
-            rows = db.execute("SELECT * FROM agent_task_runs"+where+
-                " ORDER BY created_at,task_run_id LIMIT ?", params).fetchall()
+            rows = db.execute("""SELECT * FROM agent_task_runs
+                WHERE (? IS NULL OR run_id=?) AND (? IS NULL OR state=?)
+                ORDER BY created_at,task_run_id LIMIT ?""", params).fetchall()
         return tuple(self._task_run_dict(row) for row in rows)
 
     def transition_task_run(self, task_run_id: str, *, state: str, expected_state: str,
@@ -492,12 +492,14 @@ class SQLiteAgentStore:
             if agent_id is not None and db.execute("SELECT 1 FROM agents WHERE agent_id=?", (agent_id,)).fetchone() is None:
                 raise KeyError(f"unknown task agent: {agent_id}")
             inc = 1 if state == "running" else 0
-            started = ",started_at=COALESCE(started_at,CURRENT_TIMESTAMP)" if state == "running" else ""
-            finished = ",finished_at=CURRENT_TIMESTAMP" if state in {"succeeded","failed","blocked","cancelled"} else ""
-            cur = db.execute(f"""UPDATE agent_task_runs SET state=?,agent_id=COALESCE(?,agent_id),
-                attempt_count=attempt_count+?,output_json=?,error=?,updated_at=CURRENT_TIMESTAMP
-                {started}{finished} WHERE task_run_id=? AND state=?""",
-                (state,agent_id,inc,encoded,error,task_run_id,expected_state))
+            started = state == "running"
+            finished = state in {"succeeded","failed","blocked","cancelled"}
+            cur = db.execute("""UPDATE agent_task_runs SET state=?,agent_id=COALESCE(?,agent_id),
+                attempt_count=attempt_count+?,output_json=?,error=?,updated_at=CURRENT_TIMESTAMP,
+                started_at=CASE WHEN ? THEN COALESCE(started_at,CURRENT_TIMESTAMP) ELSE started_at END,
+                finished_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE finished_at END
+                WHERE task_run_id=? AND state=?""",
+                (state,agent_id,inc,encoded,error,started,finished,task_run_id,expected_state))
             if cur.rowcount != 1: raise RuntimeError("task state transition lost a concurrency race")
             db.execute("""INSERT INTO agent_events(event_type,agent_id,task_goal,details_json)
                 VALUES(?,?,?,?)""",("task_run_"+state,agent_id or row["agent_id"],row["goal"],

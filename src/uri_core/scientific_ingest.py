@@ -17,7 +17,8 @@ import zipfile
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
-from xml.etree import ElementTree
+from defusedxml import ElementTree
+from defusedxml.common import DefusedXmlException
 
 
 class IngestionStatus(StrEnum):
@@ -142,7 +143,7 @@ class ScientificIngestor:
             return IngestionResult(IngestionStatus.DEPENDENCY_MISSING,
                                    detail="optional PDF parser dependency is not installed")
         except (UnicodeError, ValueError, csv.Error, json.JSONDecodeError,
-                ElementTree.ParseError, zipfile.BadZipFile, OSError, RecursionError) as exc:
+                ElementTree.ParseError, DefusedXmlException, zipfile.BadZipFile, OSError, RecursionError) as exc:
             return IngestionResult(IngestionStatus.PARSE_ERROR,
                                    detail=f"input could not be parsed ({type(exc).__name__})")
 

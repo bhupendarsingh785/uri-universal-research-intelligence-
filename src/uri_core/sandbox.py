@@ -134,7 +134,8 @@ class DockerSandboxRunner:
                 "--pids-limit", str(self.config.pids_limit),
                 "--memory", self.config.memory_limit, "--cpus", self.config.cpu_limit,
                 "--user", "65532:65532",
-                "--tmpfs", f"/tmp:rw,noexec,nosuid,nodev,size={self.config.tmpfs_bytes}",
+                # Container-only tmpfs mount is intentionally ephemeral and noexec.
+                "--tmpfs", f"/tmp:rw,noexec,nosuid,nodev,size={self.config.tmpfs_bytes}",  # nosec B108
                 "--mount", f"type=bind,src={copied_workspace},dst=/workspace",
                 "--workdir", "/workspace",
             ]

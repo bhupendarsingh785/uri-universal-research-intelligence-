@@ -48,3 +48,10 @@ Web crawling/connectors, robots and license policy enforcement, full dataset dow
 
 
 | REQ-DISCOVERY-PUBMED-001 | PubMed citation metadata discovery through NCBI E-utilities | Master Requirements §3 and scholarly source discovery | `uri_core.discovery.PubMedProvider` | `tests/test_discovery.py`: sequential ESearch/ESummary, empty-result short-circuit, PMID/DOI/author/journal/date mapping, contact/tool/API-key validation | Implemented; CI and live-provider verification pending | Branch `uri/research-plan-contract`; commits include PubMed adapter, tests, public export and documentation |
+
+
+## Defect log — PubMed test import regression
+
+| Defect | Reproduction / expected vs actual | Root cause | Fix | Regression coverage | Retest evidence |
+|---|---|---|---|---|---|
+| DEF-DISCOVERY-PUBMED-IMPORT-001 | GitHub Actions run #98 (push) and #99 (pull_request), commit `3f962fbdb149ba687724d22e6533df70324e9820`: four PubMed tests raised `NameError: PubMedProvider is not defined`; expected provider tests to execute. The other 164 tests passed on each Python version. | `tests/test_discovery.py` used PubMedProvider but omitted it from the module import list. | Added PubMedProvider to the explicit import list; no tests removed or weakened. Fix commit: `911b6d6dc63f1bcdb9fd9fedd8bbf19e904ad7ec`. | Existing four PubMed tests remain: sequential ESearch/ESummary mapping, empty-result short-circuit, parameter validation, and API-key/User-Agent separation. | CI run #100 is queued/in progress for Python 3.11/3.12/3.13. Mark pending until all matrix jobs complete successfully. |

@@ -110,7 +110,7 @@ def test_task_run_rejects_invalid_bounds_and_non_json_outputs(tmp_path):
 def test_task_run_listing_filters_by_run_and_state(tmp_path):
     store = SQLiteAgentStore(tmp_path / "tasks.sqlite")
     first = create(store, idempotency_key=None)
-    second = create(store, idempotency_key=None, run_id="run-002")
+    create(store, idempotency_key=None, run_id="run-002")
     store.transition_task_run(first["task_run_id"], state="running", expected_state="pending")
     assert len(store.list_task_runs(run_id="run-001", state="running")) == 1
     assert len(store.list_task_runs(run_id="run-002", state="pending")) == 1

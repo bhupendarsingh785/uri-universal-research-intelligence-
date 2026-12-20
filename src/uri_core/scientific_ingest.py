@@ -16,7 +16,6 @@ import stat
 import zipfile
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import PurePosixPath
 from typing import Any
 from xml.etree import ElementTree
 
@@ -286,10 +285,8 @@ class ScientificIngestor:
             seen = set()
             for info in infos:
                 name = info.filename
-                path = PurePosixPath(name)
-                # PurePosixPath normalizes repeated separators and dot segments.
-                # Validate the original archive name as well, or "a//b" can
-                # silently become "a/b" before the security check sees it.
+                # Validate the original archive name before any path normalization;
+                # repeated separators and dot segments must not be silently collapsed.
                 raw_path = name[:-1] if name.endswith("/") else name
                 raw_parts = raw_path.split("/")
                 mode = info.external_attr >> 16

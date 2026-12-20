@@ -45,7 +45,7 @@ def test_agent_specs_and_outcomes_survive_registry_restart(tmp_path):
 
 def test_agent_store_refuses_future_schema(tmp_path):
     path = tmp_path / "future.sqlite"
-    store = SQLiteAgentStore(path)
+    SQLiteAgentStore(path)
     import sqlite3
     with sqlite3.connect(path) as db:
         db.execute("DELETE FROM agent_schema_migrations")

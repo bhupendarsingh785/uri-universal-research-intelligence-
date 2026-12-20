@@ -8,6 +8,7 @@ import pytest
 from uri_core.acquisition import (
     AcquisitionStatus,
     SourcePolicy,
+    _PinnedHTTPSConnection,
     TextSourceFetcher,
 )
 from uri_core.source_policy import (
@@ -153,8 +154,6 @@ def test_policy_rejects_unreviewed_hosts_not_in_allow_list():
 def test_policy_rejects_unbounded_limits():
     with pytest.raises(ValueError, match="max_bytes"):
         policy(max_bytes=0)
-
-from uri_core.acquisition import _PinnedHTTPSConnection
 
 
 @pytest.mark.parametrize("address", [

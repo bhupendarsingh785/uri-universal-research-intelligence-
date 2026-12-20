@@ -130,7 +130,7 @@ class ClaimRegistry:
             for identifier in (claim_id, other_claim_id):
                 if db.execute("SELECT 1 FROM research_claims WHERE claim_id=?", (identifier,)).fetchone() is None:
                     raise KeyError(f"unknown claim: {identifier}")
-            cursor = db.execute("""
+            db.execute("""
                 INSERT OR IGNORE INTO claim_conflicts(claim_id,other_claim_id,relationship,rationale)
                 VALUES(?,?,?,?)
             """, (claim_id, other_claim_id, relationship, rationale.strip()))

@@ -507,7 +507,7 @@ Implemented and tested in this branch:
 
 Not yet implemented or not verified:
 
-- Parallel multi-agent scheduling, cancellation, durable task checkpoints, retry/idempotency and task recovery.
+- Parallel multi-agent scheduling, restartable DAG scheduling, worker leases/heartbeats/fencing, run-level summaries, background recovery service and automatic retry orchestration. Durable task records, idempotency checks, cancellation, explicit safe resume and HeadAgent restart recovery are now implemented in the follow-on task-engine increments.
 - Multi-tenant encrypted memory, distributed agent registry, signed agent identities, short-lived delegated credentials and full credential revocation.
 - Live model integration with a configured deployment key/model, provider routing/fallback, measured quality/cost evaluation and budget enforcement.
 - Automatic self-repair/upgrade pipeline that connects sandbox validation to protected repository promotion, rollback and release.

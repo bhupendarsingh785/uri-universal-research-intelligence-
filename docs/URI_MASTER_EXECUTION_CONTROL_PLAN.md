@@ -302,3 +302,46 @@ No code fix is authorized by this list alone until each lead is reproduced or co
 - [ ] Stage 1: begin only after Stage 0 findings and contracts are recorded.
 
 **Current execution state:** Stage 0 research/control plan documented. Full repository file-by-file code audit and complete requirement mapping are still pending. No claim is made that Stage 0 is complete.
+
+
+### 12.1. Stage 0 — confirmed repository and documentation audit update (2026-12-20)
+
+This update records additional checks against the current `main` branch and the exact PR #4 head. It does not close Stage 0.
+
+**Repository inventory confirmed from GitHub directory listings**
+- 13 package files under `src/uri_core/` (12 implementation modules plus `__init__.py`).
+- 11 test modules under `tests/`.
+- One workflow, `.github/workflows/ci.yml`.
+- 10 documentation files under `docs/`.
+- `pyproject.toml` declares Python `>=3.11`, no runtime dependencies, and pytest as the only development dependency.
+
+**CI evidence update**
+- PR #4 exact head: `be468d703a10124f6bbfcd7a65d54f4606108b0b`.
+- GitHub Actions workflow run #138 (run ID `50592489649`), event `pull_request`, completed with conclusion `success`.
+- This is exact-head CI evidence for the current documentation/control-plan branch. It is not a security scan, live provider test, or product acceptance test.
+- The PR remains open and draft. No merge was performed.
+
+**Confirmed documentation consistency issues**
+1. `docs/SCHOLARLY_SOURCE_DISCOVERY.md` contains literal escaped newline text (`\\n`) between provider bullets instead of actual Markdown line breaks. This is a documentation rendering defect; it does not by itself demonstrate a runtime defect.
+2. The same discovery document says “Current providers” are three adapters, then lists five. The opening count is stale and must be corrected.
+3. `docs/REQUIREMENT_TRACEABILITY.md` contains multiple historical “CI pending” labels alongside later successful run references. Historical defect/retest records must remain, but current capability status needs an explicit latest-evidence column or update so readers do not mistake stale pending labels for current state.
+4. `README.md` currently lists Crossref, arXiv, Europe PMC, OpenAlex and PubMed in the current implementation paragraph; the scholarly discovery doc's “three” count is inconsistent with that list.
+5. The traceability table records source-policy enforcement as optional for backward compatibility and says production wiring must be mandatory. This is a known release blocker, not a completed production control.
+
+**Confirmed architecture/control observations from source and docs**
+- `TextSourceFetcher` checks the registry only when a `source_policy_registry` instance is supplied; `None` preserves a legacy path. The code and docs both acknowledge this. Production composition has not yet been located/verified because there is not yet an application composition root in the inspected inventory.
+- `discovery.py` uses provider-specific `urllib` openers and does not share the constrained, DNS-pinned acquisition transport. Provider endpoints are fixed in adapter code, but default urllib redirect handling and the absence of one common outbound policy boundary require explicit security review. Do not conflate scholarly metadata discovery with full-text acquisition permission.
+- `pyproject.toml` has no runtime dependency declarations and the only workflow runs pytest on Python 3.11–3.13. No separate lint, type-check, dependency audit, secret scan, SBOM, security test, coverage threshold, or integration/live-provider workflow is configured in the inspected workflow inventory. This is an observed CI coverage gap, not evidence that vulnerabilities exist.
+- The evidence-store identity/versioning, mutable nested metadata, structured-data payload representation, injected clock, schema migrations, and provider scheduler configuration/retry gaps remain audit leads from §12; they have not yet been fully reproduced or closed.
+
+**Stage 0 work still required**
+- Read and map every implementation module and every test module, not only the initial subset.
+- Extract every stable requirement ID and acceptance criterion from the master requirements and architecture roadmap into a requirement-to-code-to-test-to-CI matrix.
+- Inspect all schema creation and transaction paths; design and test a migration lifecycle before schema changes.
+- Review all outbound HTTP paths, including redirect handling, timeout/response limits, DNS/egress behavior, and secret redaction.
+- Inspect all tests for actual assertions and negative-path coverage; do not infer coverage from filenames.
+- Review package metadata, license notices, dependency provenance, workflow permissions/actions pinning, branch protection and available security controls.
+- Reconcile documentation without deleting historical defect records.
+- Publish the Stage 0 audit matrix and risk register before starting broad code changes.
+
+**Classification:** confirmed documentation defects and control/coverage gaps are recorded above. Other §12 items remain unconfirmed audit leads. Stage 0 remains **In progress**.

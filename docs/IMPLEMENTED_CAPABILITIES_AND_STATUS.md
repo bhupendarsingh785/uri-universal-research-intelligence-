@@ -545,7 +545,7 @@ This addendum supersedes the stale snapshot metadata at the top of this document
 
 ### Remaining in this task-engine phase
 
-- **HeadAgent integration now added:** every execution run persists task records before work starts, transitions them through running/succeeded/failed/blocked, and returns run/task record IDs in AgentResult. Regression tests cover success, missing specialist failure, dependency blocking and approval denial. Exact-head GitHub Actions run 50603092247 passed: 305/305 on Python 3.11, 3.12 and 3.13 (commit `3774e851cc09b1634cad8357500b9dc46449e19d`).
+- **HeadAgent integration now added:** every execution run persists task records before work starts, transitions them through running/succeeded/failed/blocked, and returns run/task record IDs in AgentResult. Regression tests cover success, missing specialist failure, dependency blocking and approval denial. Exact-head GitHub Actions run 50603228362 passed: 306/306 on Python 3.11, 3.12 and 3.13 (commit `09aa0abcd79d6bc57d54b580c0dfba5340beac6a`).
 - Running-task cancellation is persisted and a cooperative `TaskCancellationToken` is passed to HeadAgent executors; workers must call `raise_if_cancelled()` at safe interruption points. Regression coverage verifies cancellation persistence, final state, and no failed-task counter increment.
 - Task dependencies are persisted, but restartable DAG scheduling and parallel workers are not implemented.
 - The retry budget is recorded/enforced by the store; no automatic retry policy is enabled.

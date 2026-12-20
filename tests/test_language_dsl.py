@@ -82,3 +82,24 @@ def test_dsl_never_evaluates_code_or_executes_network():
     malicious = 'plan "__import__(\"os\").system(\"id\")" { workers 1; topic "t" { ask "q"; source "https://example.org"; } }'
     plan = compile_research_plan(malicious)
     assert "__import__" in plan.goal
+
+
+def test_dsl_executes_only_through_injected_policy_aware_runner():
+    from uri_core.acquisition import AcquisitionResult, AcquisitionStatus
+    from uri_core.language_dsl import execute_research_plan_dsl
+    from uri_core.plan_runner import ResearchPlanRunner
+
+    class Fetcher:
+        def __init__(self):
+            self.urls = []
+        def fetch(self, url):
+            self.urls.append(url)
+            return AcquisitionResult(url=url, status=AcquisitionStatus.SUCCESS, text="metadata")
+
+    fetcher = Fetcher()
+    runner = ResearchPlanRunner(fetcher)
+    results = execute_research_plan_dsl(VALID, runner)
+    assert len(results) == 3
+    assert len(fetcher.urls) == 3
+    with pytest.raises(TypeError, match="ResearchPlanRunner"):
+        execute_research_plan_dsl(VALID, object())

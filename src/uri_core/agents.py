@@ -110,6 +110,21 @@ class AgentTask:
         if dependencies and self.task_id is None:
             raise ValueError("task_id is required when dependencies are declared")
         object.__setattr__(self, "depends_on", dependencies)
+        if not isinstance(self.context, tuple):
+            raise TypeError("context must be a tuple of key/value pairs")
+        normalized_context = []
+        seen_context_keys = set()
+        for pair in self.context:
+            if not isinstance(pair, tuple) or len(pair) != 2 or not all(
+                isinstance(part, str) for part in pair
+            ):
+                raise ValueError("context entries must be pairs of strings")
+            key, value = pair
+            if not key or key in seen_context_keys:
+                raise ValueError("context keys must be non-empty and unique")
+            seen_context_keys.add(key)
+            normalized_context.append((key, value))
+        object.__setattr__(self, "context", tuple(normalized_context))
 
 
 @dataclass(frozen=True, slots=True)

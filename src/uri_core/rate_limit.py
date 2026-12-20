@@ -40,8 +40,12 @@ class SQLiteRateLimiter:
             if value == float("inf") or value != value:
                 raise ValueError("provider intervals must be finite non-negative numbers")
             validated[provider] = value
-        if isinstance(busy_timeout, bool) or not isinstance(busy_timeout, (int, float)) or busy_timeout <= 0:
-            raise ValueError("busy_timeout must be positive")
+        if (
+            isinstance(busy_timeout, bool)
+            or not isinstance(busy_timeout, (int, float))
+            or not 0 < float(busy_timeout) < float("inf")
+        ):
+            raise ValueError("busy_timeout must be a finite positive number")
         self.database = str(database)
         if self.database == ":memory:":
             raise ValueError("a file-backed SQLite database is required for shared scheduling")

@@ -62,8 +62,8 @@ class StructuredAgentCreator:
             "credentials, or executable handlers. Return only the required JSON object."
         )
         user_prompt = (
-            f"Goal: {goal.strip()}\\nRequired capability: {required_capability or 'none'}"
-            f"\\nTrusted tool catalogue: " + ", ".join(sorted(trusted_tools))
+            f"Goal: {goal.strip()}\nRequired capability: {required_capability or 'none'}"
+            f"\nTrusted tool catalogue: " + ", ".join(sorted(trusted_tools))
         )
         response = self.complete(system_prompt, user_prompt, AGENT_SPEC_SCHEMA)
         if not isinstance(response, Mapping) or set(response) != set(AGENT_SPEC_SCHEMA["required"]):

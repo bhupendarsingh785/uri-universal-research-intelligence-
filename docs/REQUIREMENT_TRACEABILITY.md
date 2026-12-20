@@ -61,3 +61,10 @@ Web crawling/connectors, robots and license policy enforcement, full dataset dow
 
 
 | REQ-TASK-001..007 | Durable task records, state machine, idempotency, crash interruption, explicit safe resume and cancellation requests | Master Requirements §18 | `SQLiteAgentStore`: schema v3 `agent_task_runs`; `create_task_run`, `transition_task_run`, `recover_interrupted_task_runs`, `resume_task_run`, `request_task_cancellation` | `tests/test_task_run_store.py`: persistence, idempotency, transition rejection, retry accounting, crash recovery, side-effect replay denial, cancellation, JSON/bounds and filtering | **Implemented in code; HeadAgent execution integration added; exact-head CI pending. Cancellation is not yet cooperative and parallel/restartable DAG scheduling remains open.** | Branch `uri/head-agent-orchestration-v1`; commits `c8fbb66`, `35dd81b` |
+
+
+## Defect log — agent task schema migration expectation
+
+| Defect | Reproduction / expected vs actual | Root cause | Fix | Regression coverage | Retest evidence |
+|---|---|---|---|---|---|
+| DEF-TASK-MIGRATION-ASSERT-001 | First task-engine CI run 50602979349 on Python 3.12: 302 passed, 1 failed. Existing shared-database test expected agent schema migrations `[1, 2]`; actual was `[1, 2, 3]` after the additive task-run migration. | Test expectation had not been updated to include the newly required additive schema v3 migration; runtime migration itself created the expected task-run table. | Updated the assertion to `[1, 2, 3]`; no tests removed or skipped. Fix commit `e855a5a`. | Existing shared agent/evidence DB namespace-isolation test plus the new task-store and HeadAgent durable lifecycle tests. | Retest run for fix commit must complete on Python 3.11/3.12/3.13 before closure. |

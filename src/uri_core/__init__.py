@@ -4,6 +4,9 @@ from .models import EvidenceRecord, EvidenceStatus
 from .service import EvidenceRegistry
 from .quality import EvidenceCompleteness, assess_completeness
 from .acquisition import AcquisitionResult, AcquisitionStatus, SourcePolicy, TextSourceFetcher
+from .research_plan import ResearchPlan, ResearchTopic
+from .research import MultiTopicResearchRunner, TopicSourceResult
+from .plan_runner import ResearchPlanRunner
 
 __all__ = [
     "EvidenceRecord",
@@ -15,4 +18,9 @@ __all__ = [
     "AcquisitionStatus",
     "SourcePolicy",
     "TextSourceFetcher",
+    "ResearchPlan",
+    "ResearchTopic",
+    "MultiTopicResearchRunner",
+    "TopicSourceResult",
+    "ResearchPlanRunner",
 ]

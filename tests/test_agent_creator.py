@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from uri_core.agent_creator import AGENT_SPEC_SCHEMA, StructuredAgentCreator
-from uri_core.agents import AgentFactory, AgentRegistry
+from uri_core.agents import AgentFactory, AgentRegistry, AgentTask
 
 
 def test_model_can_create_specialist_for_any_new_domain():
@@ -24,7 +24,7 @@ def test_model_can_create_specialist_for_any_new_domain():
     agent = creator.create_for_goal("Research quantum_biology")
     assert agent.spec.capabilities == ("quantum_biology", "molecular_simulation")
     assert agent.spec.tools == ("paper_search",)
-    assert agent.executor(None)[0] == "Quantum Biology Specialist"
+    assert agent.executor(AgentTask("check", "quantum_biology"))[0] == "Quantum Biology Specialist"
 
 
 def test_model_cannot_grant_unregistered_tools():

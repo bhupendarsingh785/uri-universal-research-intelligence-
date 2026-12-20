@@ -97,3 +97,8 @@ SQLite schema migration v2 adds append-only agent memory revisions with owner-ag
 The SQLite agent store also supports an atomic backup-to-file operation that runs `PRAGMA integrity_check` on the backup before publishing it, plus an integrity-check method. Automated scheduling, encryption-at-rest, off-site retention, restore drills and multi-node coordination remain deployment-level work.
 
 The model-driven creator can produce an extensible `AgentSpec`, but its model adapter must be configured by the deployment. It does not let model output register executable handlers or add tools that are absent from the trusted catalogue.
+
+
+## Disposable code sandbox implementation update
+
+`DockerSandboxRunner` requires an image pinned by SHA-256 digest and refuses host execution fallback. It copies a bounded workspace, rejects symlinks, runs Docker with network disabled, read-only container root, dropped capabilities, non-root UID, no-new-privileges, bounded memory/CPU/PIDs/tmpfs and timeout, and captures stdout/stderr with strict byte caps. It returns a disposable workspace; promotion requires an explicit approval flag and a successful exit. The runner does not pull images at runtime. Deployments must pre-provision and review the pinned image, use rootless Docker or an equivalently hardened daemon, and perform adversarial container-escape testing. A Docker container is a defense-in-depth boundary, not a mathematical guarantee of isolation.

@@ -84,6 +84,8 @@ class AgentTask:
     capability: str
     action_class: ActionClass = ActionClass.RESEARCH
     context: tuple[tuple[str, str], ...] = ()
+    task_id: str | None = None
+    depends_on: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.goal, str) or not self.goal.strip():
@@ -94,6 +96,18 @@ class AgentTask:
             raise TypeError("action_class must be an ActionClass")
         object.__setattr__(self, "goal", self.goal.strip())
         object.__setattr__(self, "capability", self.capability.strip())
+        if self.task_id is not None and (not isinstance(self.task_id, str) or not self.task_id.strip()):
+            raise ValueError("task_id must be a non-empty string or None")
+        if not isinstance(self.depends_on, tuple) or any(
+            not isinstance(item, str) or not item.strip() for item in self.depends_on
+        ):
+            raise TypeError("depends_on must be a tuple of non-empty task IDs")
+        dependencies = tuple(dict.fromkeys(item.strip() for item in self.depends_on))
+        if self.task_id is not None and self.task_id in dependencies:
+            raise ValueError("a task cannot depend on itself")
+        if dependencies and self.task_id is None:
+            raise ValueError("task_id is required when dependencies are declared")
+        object.__setattr__(self, "depends_on", dependencies)
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,8 +308,17 @@ class HeadAgent:
             raise ValueError("planner exceeded max_tasks_per_run")
         if any(not isinstance(task, AgentTask) for task in tasks):
             raise TypeError("planner must return only AgentTask values")
+        tasks = self._order_tasks(tasks)
         results: list[AgentResult] = []
+        outcomes: dict[str, bool] = {}
         for task in tasks:
+            failed_dependencies = [dep for dep in task.depends_on if not outcomes.get(dep, False)]
+            if failed_dependencies:
+                if task.task_id is not None:
+                    outcomes[task.task_id] = False
+                results.append(AgentResult("", task.goal, False,
+                    error=f"dependency failed or was not completed: {', '.join(failed_dependencies)}"))
+                continue
             if task.action_class in self._APPROVAL_CLASSES:
                 if self.approval_callback is None or not self.approval_callback(task):
                     self.audit_log.append(("approval_denied", task.capability, task.goal))
@@ -324,4 +347,31 @@ class HeadAgent:
                 self.registry.set_state(record.agent_id, AgentState.FAILED)
                 results.append(AgentResult(record.agent_id, task.goal, False, error=str(exc)))
                 self.audit_log.append(("task_failed", record.agent_id, task.goal))
+            if task.task_id is not None:
+                outcomes[task.task_id] = bool(results[-1].success)
         return tuple(results)
+
+    @staticmethod
+    def _order_tasks(tasks: tuple[AgentTask, ...]) -> tuple[AgentTask, ...]:
+        keyed = {}
+        for index, task in enumerate(tasks):
+            key = task.task_id or f"__task_{index}"
+            if key in keyed:
+                raise ValueError(f"duplicate task_id: {key}")
+            keyed[key] = task
+        for task in tasks:
+            missing = set(task.depends_on) - set(keyed)
+            if missing:
+                raise ValueError(f"unknown task dependencies: {', '.join(sorted(missing))}")
+        ordered = []
+        pending = list(tasks)
+        completed: set[str] = set()
+        while pending:
+            ready = [task for task in pending if set(task.depends_on).issubset(completed)]
+            if not ready:
+                raise ValueError("task dependency graph contains a cycle")
+            for task in ready:
+                ordered.append(task)
+                completed.add(task.task_id or f"__task_{tasks.index(task)}")
+                pending.remove(task)
+        return tuple(ordered)

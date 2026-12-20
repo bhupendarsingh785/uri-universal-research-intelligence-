@@ -105,7 +105,7 @@ def test_discovery_isolates_provider_failure():
 
     assert result["working"] == ()
     assert result["broken"] == ()
-    assert result["broken_error"] == ("TimeoutError",)
+    assert result["broken_error"] == "TimeoutError"
 
 
 def test_discovery_rejects_duplicate_provider_names():

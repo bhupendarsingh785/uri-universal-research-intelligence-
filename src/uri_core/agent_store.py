@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -306,3 +308,35 @@ class SQLiteAgentStore:
                 json.dumps({"namespace": namespace.strip(), "memory_id": memory_id}),
             ))
         return memory_id
+
+
+    def verify_integrity(self) -> bool:
+        with self._connect() as db:
+            row = db.execute("PRAGMA integrity_check").fetchone()
+        return bool(row and row[0] == "ok")
+
+    def backup_to(self, destination: str | Path) -> Path:
+        """Create an atomic SQLite backup and verify it before publishing the file."""
+        target = Path(destination)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary_name = tempfile.mkstemp(
+            prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
+        )
+        os.close(fd)
+        temporary = Path(temporary_name)
+        try:
+            with self._connect() as source:
+                backup = sqlite3.connect(str(temporary), timeout=10)
+                try:
+                    source.backup(backup)
+                    check = backup.execute("PRAGMA integrity_check").fetchone()
+                    if not check or check[0] != "ok":
+                        raise RuntimeError("agent database backup failed integrity_check")
+                    backup.commit()
+                finally:
+                    backup.close()
+            os.replace(temporary, target)
+            return target
+        except Exception:
+            temporary.unlink(missing_ok=True)
+            raise

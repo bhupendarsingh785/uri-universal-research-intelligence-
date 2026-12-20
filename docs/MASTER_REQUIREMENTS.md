@@ -125,3 +125,22 @@ Assign stable IDs to requirements. For each ID record: design section, implement
 - Policies MUST support revocation with an append-only event history; expired, future-dated, denied, revoked, or missing policies MUST fail closed.
 - Acquisition MUST consult the policy registry before network activity when registry enforcement is configured. Production deployments MUST make registry enforcement mandatory and add network egress restrictions.
 - Policy evaluation is an operational control, not legal advice or an automated license determination.
+
+
+## 3.2 Advanced language and technology creation requirements
+
+The following stable requirements extend REQ-RESEARCH-CREATE-005/006. They are not implementation claims; detailed contracts and gates are in `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md`.
+
+- **REQ-LANG-001..014:** URI must be designed to research, specify, implement, execute, test, reject, repair, document and maintain original programming languages and DSLs, including compiler/interpreter/runtime/toolchain paths and domain-specific technologies.
+- A language proposal is not a working language. A parser is not a compiler. A passing example is not proof of semantic correctness. Every artifact must display its release level and verified scope.
+- Support general-purpose, systems, scripting, embedded, scientific, AI/ML, data, robotics, simulation, graphics, hardware-description, query, workflow, policy, parallel and accelerator-oriented language categories through independently verified implementations; do not claim all categories supported in advance.
+- Research existing language designs, official specifications, academic literature, standards, prior art, toolchain licenses and security guidance before proposing novelty. Novelty is a claim to investigate, not something a model can guarantee.
+- Define grammar, semantics, types, memory/ownership, concurrency, modules, errors, FFI, IR, backend and runtime contracts as applicable.
+- Choose an interpreter/VM, LLVM, MLIR, WebAssembly, transpiler or other backend per evidence and workload; do not force one backend on every language.
+- Require self-adversarial validation: negative/boundary tests, fuzzing, property/metamorphic tests, differential compiler/interpreter tests, IR verification, security isolation, benchmarks and regression corpus.
+- Generated code/build scripts must run in disposable least-privilege sandboxes with filesystem/network/process/resource controls and secret isolation.
+- Agents may propose patches and prepare PRs, but protected-branch writes, test deletion/weakening, releases, deployments and destructive/external actions require explicit approval.
+- A defect must be reproduced, root-caused, fixed, retained as a regression test and retested. Failed candidates are rejected or quarantined, not silently promoted.
+- Data collection, retrieval, model inference, fine-tuning and pretraining remain distinct. Creating a language does not mean URI has trained its underlying model.
+
+See `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md` for REQ-LANG-001..014 definitions, minimum vertical slice, release levels and acceptance gates.

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Iterator
 from uuid import uuid4
 
-from .models import EvidenceRecord
+from .models import EvidenceRecord, json_compatible
 
 
 class SQLiteEvidenceStore:
@@ -41,7 +41,26 @@ class SQLiteEvidenceStore:
             connection.close()
 
     def _initialize(self) -> None:
+        """Create the baseline schema and record its version transactionally.
+
+        Existing pre-migration databases are adopted as schema version 1 after
+        the idempotent baseline tables/indexes are confirmed. Future changes
+        must add a new numbered migration rather than editing old migrations.
+        """
         with self._connect() as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            current = db.execute(
+                "SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations"
+            ).fetchone()["version"]
+            if current > 1:
+                raise RuntimeError(
+                    f"database schema version {current} is newer than this URI core supports (1)"
+                )
             db.execute("""
                 CREATE TABLE IF NOT EXISTS evidence_records (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -87,9 +106,12 @@ class SQLiteEvidenceStore:
                 "CREATE INDEX IF NOT EXISTS idx_attempt_url_time "
                 "ON research_attempts(source_url, retrieved_at)"
             )
+            db.execute(
+                "INSERT OR IGNORE INTO schema_migrations(version) VALUES (1)"
+            )
 
     def _insert_evidence(self, db: sqlite3.Connection, record: EvidenceRecord) -> tuple[int, bool]:
-        metadata = json.dumps(record.metadata, sort_keys=True, separators=(",", ":"))
+        metadata = json.dumps(json_compatible(record.metadata), sort_keys=True, separators=(",", ":"), allow_nan=False)
         cursor = db.execute(
             """INSERT OR IGNORE INTO evidence_records (
                 normalized_url, source_url, title, publisher, author,

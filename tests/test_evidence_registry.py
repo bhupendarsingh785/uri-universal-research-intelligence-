@@ -223,3 +223,25 @@ def test_rejects_wrong_status_type():
 def test_rejects_non_datetime_published_at():
     with pytest.raises(TypeError, match="published_at"):
         record(published_at="2026-12-20")
+
+
+def test_metadata_is_deeply_immutable_and_detached_from_input():
+    original = {"nested": {"labels": ["science", "physics"]}}
+    item = record(metadata=original)
+    original["nested"]["labels"].append("mutated")
+    assert item.metadata["nested"]["labels"] == ("science", "physics")
+    with pytest.raises(TypeError):
+        item.metadata["new"] = "value"
+    with pytest.raises(TypeError):
+        item.metadata["nested"]["new"] = "value"
+    with pytest.raises(AttributeError):
+        item.metadata["nested"]["labels"].append("mutated")
+
+
+def test_metadata_round_trips_as_normal_json_containers(tmp_path):
+    registry = EvidenceRegistry(tmp_path / "uri.sqlite3")
+    item = record(metadata={"nested": {"labels": ["science", "physics"]}})
+    result = registry.ingest(item)
+    assert registry.get(result["record_id"])["metadata"] == {
+        "nested": {"labels": ["science", "physics"]}
+    }

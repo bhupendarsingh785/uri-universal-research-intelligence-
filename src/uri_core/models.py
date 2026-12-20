@@ -6,6 +6,8 @@ import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import StrEnum
+from types import MappingProxyType
+from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -14,6 +16,24 @@ class EvidenceStatus(StrEnum):
     METADATA_ONLY = "metadata_only"
     FULL_TEXT = "full_text"
     STRUCTURED_DATA = "structured_data"
+
+
+def _freeze_json(value: Any) -> Any:
+    """Recursively freeze JSON containers so frozen records are deeply immutable."""
+    if isinstance(value, dict):
+        return MappingProxyType({key: _freeze_json(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze_json(item) for item in value)
+    return value
+
+
+def json_compatible(value: Any) -> Any:
+    """Return detached JSON-compatible containers from frozen metadata values."""
+    if isinstance(value, Mapping):
+        return {key: json_compatible(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [json_compatible(item) for item in value]
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +75,7 @@ class EvidenceRecord:
             json.dumps(self.metadata, sort_keys=True, separators=(",", ":"), allow_nan=False)
         except (TypeError, ValueError) as exc:
             raise ValueError("metadata must contain finite JSON-serializable values") from exc
+        object.__setattr__(self, "metadata", _freeze_json(self.metadata))
 
         parsed = self._parse_source_url()
         if parsed.username is not None or parsed.password is not None:

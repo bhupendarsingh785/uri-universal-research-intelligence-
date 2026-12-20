@@ -58,3 +58,12 @@ Web crawling/connectors, robots and license policy enforcement, full dataset dow
 
 
 | REQ-DISCOVERY-RATE-001 | Cross-worker provider request pacing using a shared durable reservation store | Scholarly source discovery; provider-specific current policy configuration | `uri_core.rate_limit.SQLiteRateLimiter`; optional injection into Crossref, arXiv, Europe PMC, OpenAlex and PubMed adapters | `tests/test_rate_limit.py`; PubMed two-request integration and invalid-limiter tests in `tests/test_discovery.py` | Implemented; exact-head CI pending. Proactive pacing only; shared Retry-After cooldown, 429 retry queue, credit budgets and pagination remain open | Commits `d98497e`, `3800300`, `a75bbe3`, `f17d39b`, `baf742a`, `c23e9b3`, `e8b08d2` |
+
+
+## Language & Technology Creation Workbench — traceability
+
+| Requirement IDs | Scope | Design/specification | Implementation | Required tests/evidence | Status |
+|---|---|---|---|---|---|
+| REQ-LANG-001..014 | Research/design/implementation/testing/rejection/release lifecycle for original languages, DSLs, compilers, interpreters, runtimes and technology artifacts | `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md`; `docs/MASTER_REQUIREMENTS.md` §3.2 | No compiler/language implementation located in audited `main` tree; no runtime workbench yet | Requirement-specific tests listed in spec; exact commit and CI required | **Requirements/specification added; implementation not started or verified** |
+
+Traceability rule: do not mark an individual REQ-LANG item Implemented or Verified until its concrete implementation path, positive/negative tests, security boundary and exact CI evidence are recorded. The minimum first vertical slice is one original DSL with a spec, parser, semantic validation, executable interpreter/VM, diagnostics, tests and docs.

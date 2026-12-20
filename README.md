@@ -29,6 +29,10 @@ For each meaningful change: define acceptance criteria, implement one complete v
 
 A passing test suite is evidence, not proof that a system has zero defects. URI will report verified scope and known limitations honestly.
 
+## Master execution and verification control plan
+
+The active stage-by-stage execution baseline, research rules, exit gates, security controls, and verification checklist are maintained in [`docs/URI_MASTER_EXECUTION_CONTROL_PLAN.md`](docs/URI_MASTER_EXECUTION_CONTROL_PLAN.md). This is a control plan, not a claim that the planned stages are implemented.
+
 ## Master architecture and execution map
 
 The complete target architecture, dependency map, research lifecycle, connector catalogue, data model, threat model, testing strategy, phased delivery gates, and risk register are maintained in [`docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md`](docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md). This is a target-state plan; it does not imply that every listed subsystem is implemented.
@@ -54,3 +58,14 @@ The registry is not a web crawler, dataset downloader, model trainer, or complet
 ## Source permissions and acquisition safety
 
 URI now includes an auditable source-policy registry (docs/SOURCE_POLICY_REGISTRY.md) that separates provider license claims from explicit operator-reviewed permission, scopes approval to metadata/full-text/dataset actions, expires and revokes approvals, and fails closed. Production wiring must make this registry mandatory and apply network egress restrictions; the optional compatibility hook is not production certification.
+
+
+
+## Master execution and verification control
+
+The evidence-based repository audit snapshot (inventory, test-module counts, verified boundaries, CI evidence and open release blockers) is recorded in [`docs/URI_REPOSITORY_AUDIT_2026-12-20.md`](docs/URI_REPOSITORY_AUDIT_2026-12-20.md). The complete dependency-ordered execution controls are in [`docs/URI_MASTER_EXECUTION_CONTROL_PLAN.md`](docs/URI_MASTER_EXECUTION_CONTROL_PLAN.md). These documents describe current gaps; they do not claim the full target platform is implemented.
+
+
+## Language and technology creation
+
+URI's target scope includes a dedicated Language & Technology Creation Workbench for researching, designing, implementing and validating original programming languages, DSLs, compilers, interpreters, runtimes and domain-specific tools. Its engineering contract is documented in [URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md](docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md). This is a target specification only: the current audited source tree does not yet contain a compiler/language workbench, and no such capability is claimed as implemented.

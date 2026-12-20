@@ -98,7 +98,7 @@ def test_openai_adapter_can_drive_structured_planner(monkeypatch):
     monkeypatch.setenv("URI_TEST_API_KEY", "secret")
     task_plan = {"tasks": [{
         "task_id": "q1", "goal": "Research", "capability": "any_new_field",
-        "action_class": "research", "depends_on": [],
+        "action_class": "research", "depends_on": [], "context": [],
     }]}
     monkeypatch.setattr("uri_core.openai_adapter.urlopen", lambda *a, **k: _response(_payload(task_plan)))
     planner = StructuredPlanner(OpenAIResponsesClient(model="model", api_key_env="URI_TEST_API_KEY"))

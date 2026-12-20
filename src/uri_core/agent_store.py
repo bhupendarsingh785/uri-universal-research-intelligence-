@@ -5,6 +5,7 @@ import json
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from datetime import datetime, timezone
 from typing import Any, Iterator
 from uuid import uuid4
 
@@ -12,7 +13,7 @@ from uuid import uuid4
 class SQLiteAgentStore:
     """Versioned durable agent metadata store; executable code is never persisted."""
 
-    CURRENT_SCHEMA_VERSION = 1
+    CURRENT_SCHEMA_VERSION = 2
 
     def __init__(self, database: str | Path) -> None:
         requested = str(database)
@@ -74,6 +75,28 @@ class SQLiteAgentStore:
                     CREATE INDEX idx_agent_events_agent_time
                         ON agent_events(agent_id, event_id);
                     INSERT INTO schema_migrations(version) VALUES (1);
+                """)
+                version = 1
+            if version < 2:
+                db.executescript("""
+                    CREATE TABLE agent_memory (
+                        memory_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        owner_agent_id TEXT,
+                        namespace TEXT NOT NULL,
+                        memory_key TEXT NOT NULL,
+                        value_json TEXT NOT NULL,
+                        source TEXT NOT NULL,
+                        trust_level TEXT NOT NULL CHECK(
+                            trust_level IN ('untrusted','observed','verified','user_approved')
+                        ),
+                        expires_at TEXT,
+                        is_tombstone INTEGER NOT NULL DEFAULT 0 CHECK(is_tombstone IN (0,1)),
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        FOREIGN KEY(owner_agent_id) REFERENCES agents(agent_id)
+                    );
+                    CREATE INDEX idx_agent_memory_lookup
+                        ON agent_memory(owner_agent_id, namespace, memory_key, memory_id);
+                    INSERT INTO schema_migrations(version) VALUES (2);
                 """)
             db.commit()
 

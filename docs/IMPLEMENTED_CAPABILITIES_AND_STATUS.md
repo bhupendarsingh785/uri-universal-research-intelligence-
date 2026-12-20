@@ -521,3 +521,33 @@ A green unit/CI suite is evidence for the implemented slice only; it does not es
 ### URI Research Plan DSL v0.1 — executable first language slice
 
 Added `src/uri_core/language_dsl.py` with lexer, bounded tokenizer, source-positioned diagnostics, JSON string literals, comments, topic/question/source declarations, validated ResearchPlan compilation and `execute_research_plan_dsl` integration with an injected policy-aware ResearchPlanRunner. Tests cover valid plans, escapes, malformed syntax, invalid URLs, missing fields, resource limits and safe execution through the injected fetcher. This is a declarative research-plan DSL, not a general-purpose programming language, compiler, VM, or user-defined grammar generator; REQ-LANG-001..014 remain in progress beyond this first slice.
+
+
+---
+
+## Current PR #9 branch addendum — 2026-12-20
+
+This addendum supersedes the stale snapshot metadata at the top of this document for the active PR branch. The older sections remain historical context and must not be used as a complete inventory of the current branch.
+
+**Active branch:** `uri/head-agent-orchestration-v1`  
+**PR:** #9 (draft, open, not merged)  
+**Current work:** durable task-run ledger, schema migration v3 and recovery primitives.
+
+### Newly implemented in this increment
+
+- SQLite schema migration v3 adds `agent_task_runs` with durable run/task identity, optional idempotency key, agent ownership, goal/capability/action class, dependencies, lifecycle state, attempt count/limit, bounded JSON output, error, cancellation flag and timestamps.
+- Compare-and-set task state transitions reject stale or illegal transitions.
+- Idempotency keys return an existing task only when immutable request fields match; conflicting reuse is rejected.
+- Crash recovery marks running tasks `interrupted`; it does not automatically replay them.
+- Explicit resume is bounded by attempt count and denies external-side-effect/destructive action classes.
+- Cancellation requests are persisted; pending tasks become cancelled, while running tasks are marked for cooperative cancellation.
+- New regression suite: `tests/test_task_run_store.py`.
+
+### Remaining in this task-engine phase
+
+- **Not yet integrated:** HeadAgent does not yet create/update these task records during its own execution.
+- Running-task cancellation is only a persisted request; executors do not yet receive a cooperative cancellation token.
+- Task dependencies are persisted, but restartable DAG scheduling and parallel workers are not implemented.
+- The retry budget is recorded/enforced by the store; no automatic retry policy is enabled.
+- Cross-process worker leases, heartbeats, stale-worker fencing and distributed locking are not implemented.
+- Exact-head CI for the new migration and tests must pass before this increment is marked Verified.

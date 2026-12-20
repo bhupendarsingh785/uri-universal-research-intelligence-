@@ -13,7 +13,6 @@ def test_head_agent_runtime_composes_durable_components_without_network(tmp_path
         api_key_env="URI_TEST_RUNTIME_KEY",
     )
     runtime.tools.register(ToolDefinition("paper_search", "Search papers", ActionClass.RESEARCH, lambda: []))
-    agent = runtime.creator.create_for_goal if False else None
     created = runtime.factory.create(AgentSpec(
         "Researcher", "Research papers", ("paper_research",), tools=("paper_search",)
     ))

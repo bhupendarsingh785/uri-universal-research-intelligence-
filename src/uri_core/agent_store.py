@@ -312,7 +312,7 @@ class SQLiteAgentStore:
                         SELECT 1 FROM agent_memory own
                         WHERE own.owner_agent_id=? AND own.namespace=m.namespace
                         AND own.memory_key=m.memory_key
-                    ))))
+                    )))))
             AND m.memory_id=(SELECT MAX(v.memory_id) FROM agent_memory v
                 WHERE v.namespace=m.namespace AND v.memory_key=m.memory_key
                 AND v.owner_agent_id IS m.owner_agent_id)

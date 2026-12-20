@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
+from typing import Any, Iterator
 from uuid import uuid4
-from typing import Any
 
 from .models import EvidenceRecord
 
@@ -27,11 +28,17 @@ class SQLiteEvidenceStore:
             Path(self.database).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        """Yield a configured connection and always close it after the transaction."""
         connection = sqlite3.connect(self.database, uri=self._uri, timeout=10)
         connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        return connection
+        try:
+            connection.execute("PRAGMA foreign_keys = ON")
+            with connection:
+                yield connection
+        finally:
+            connection.close()
 
     def _initialize(self) -> None:
         with self._connect() as db:
@@ -118,12 +125,28 @@ class SQLiteEvidenceStore:
         evidence: EvidenceRecord | None = None,
     ) -> dict[str, int | bool | None]:
         """Atomically persist one attempt and, when supplied, its evidence record."""
-        if not topic.strip() or not source_url.strip() or not status.strip():
-            raise ValueError("topic, source_url and status must be non-empty")
+        if not isinstance(topic, str) or not topic.strip():
+            raise ValueError("topic must be a non-empty string")
+        if not isinstance(source_url, str) or not source_url.strip():
+            raise ValueError("source_url must be a non-empty string")
+        if not isinstance(status, str) or not status.strip():
+            raise ValueError("status must be a non-empty string")
         if isinstance(bytes_received, bool) or not isinstance(bytes_received, int) or bytes_received < 0:
             raise ValueError("bytes_received must be a non-negative integer")
+        if http_status is not None and (
+            isinstance(http_status, bool) or not isinstance(http_status, int)
+            or not 100 <= http_status <= 599
+        ):
+            raise ValueError("http_status must be an integer between 100 and 599 or None")
+        for name, value in (("content_type", content_type), ("detail", detail)):
+            if value is not None and not isinstance(value, str):
+                raise TypeError(f"{name} must be a string or None")
+        if not isinstance(retrieved_at, datetime):
+            raise TypeError("retrieved_at must be a datetime")
         if retrieved_at.tzinfo is None or retrieved_at.utcoffset() is None:
             raise ValueError("retrieved_at must be timezone-aware")
+        if evidence is not None and not isinstance(evidence, EvidenceRecord):
+            raise TypeError("evidence must be an EvidenceRecord or None")
         if evidence is not None and evidence.source_url != source_url:
             raise ValueError("evidence source URL must match the attempt URL")
         evidence_id = None
@@ -152,10 +175,10 @@ class SQLiteEvidenceStore:
         self, *, topic: str | None = None, source_url: str | None = None,
         status: str | None = None, limit: int = 50, offset: int = 0,
     ) -> list[dict[str, Any]]:
-        if not 1 <= limit <= 100:
-            raise ValueError("limit must be between 1 and 100")
-        if offset < 0:
-            raise ValueError("offset must be non-negative")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValueError("offset must be a non-negative integer")
         clauses, params = [], []
         for column, value in (("topic", topic), ("source_url", source_url), ("status", status)):
             if value is not None:
@@ -179,10 +202,10 @@ class SQLiteEvidenceStore:
     ) -> list[dict[str, Any]]:
         if not isinstance(query, str):
             raise TypeError("query must be a string")
-        if not 1 <= limit <= 100:
-            raise ValueError("limit must be between 1 and 100")
-        if offset < 0:
-            raise ValueError("offset must be non-negative")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValueError("offset must be a non-negative integer")
         allowed_statuses = {"metadata_only", "full_text", "structured_data"}
         if status is not None and status not in allowed_statuses:
             raise ValueError("unsupported evidence status")

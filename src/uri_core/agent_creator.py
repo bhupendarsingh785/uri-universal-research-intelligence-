@@ -15,7 +15,7 @@ AGENT_SPEC_SCHEMA: dict[str, Any] = {
         "name": {"type": "string"},
         "purpose": {"type": "string"},
         "capabilities": {"type": "array", "items": {"type": "string"}},
-        "version": {"type": "string", "minLength": 1},
+        "version": {"type": "string"},
         "tools": {"type": "array", "items": {"type": "string"}},
         "max_concurrent_tasks": {"type": "integer"},
     },

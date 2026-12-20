@@ -59,6 +59,10 @@ class ToolRegistry:
         self.approval_callback = approval_callback
         self._tools: dict[str, ToolDefinition] = {}
 
+    def names(self) -> tuple[str, ...]:
+        """Return the exact trusted tool catalogue for agent-spec validation."""
+        return tuple(sorted(self._tools))
+
     def register(self, definition: ToolDefinition) -> None:
         if not isinstance(definition, ToolDefinition):
             raise TypeError("definition must be a ToolDefinition")

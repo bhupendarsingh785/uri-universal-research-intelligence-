@@ -32,6 +32,7 @@ from .run_status import TaskRunSummary, summarize_task_run
 from .worker_queue import LeaseLost, PersistentWorker, SQLiteWorkerQueue, WorkerLease
 from .model_router import ModelRoute, ModelRouter, ModelRoutingError
 from .semantic_verifier import SemanticAssessment, SemanticClaimVerifier
+from .repair import RepairResult, SelfRepairPipeline
 
 __all__ = [
     "EvidenceRecord", "EvidenceStatus", "EvidenceRegistry",
@@ -59,4 +60,5 @@ __all__ = [
     "LeaseLost", "PersistentWorker", "SQLiteWorkerQueue", "WorkerLease",
     "ModelRoute", "ModelRouter", "ModelRoutingError",
     "SemanticAssessment", "SemanticClaimVerifier",
+    "RepairResult", "SelfRepairPipeline",
 ]

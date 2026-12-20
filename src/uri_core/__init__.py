@@ -20,6 +20,7 @@ from .agents import (ActionClass, AgentFactory, AgentRecord, AgentRegistry, Agen
 from .agent_store import SQLiteAgentStore
 from .agent_tools import ToolDefinition, ToolRegistry
 from .model_planner import StructuredPlanner, TASK_PLAN_SCHEMA
+from .agent_creator import StructuredAgentCreator, AGENT_SPEC_SCHEMA
 
 __all__ = [
     "EvidenceRecord",
@@ -73,4 +74,6 @@ __all__ = [
     "ToolRegistry",
     "StructuredPlanner",
     "TASK_PLAN_SCHEMA",
+    "StructuredAgentCreator",
+    "AGENT_SPEC_SCHEMA",
 ]

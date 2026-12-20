@@ -37,4 +37,4 @@ jobs:
       - name: Run tests
         run: python -m pytest
       - name: Build wheel without resolving new build dependencies
-        run: python -m pip wheel --no-deps --no-build-isolation . --wheel-dir dist
+        run: python -m pip wheel --no-deps . --wheel-dir dist

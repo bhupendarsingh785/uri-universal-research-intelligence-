@@ -15,7 +15,7 @@ from uuid import uuid4
 class SQLiteAgentStore:
     """Versioned durable agent metadata store; executable code is never persisted."""
 
-    CURRENT_SCHEMA_VERSION = 4
+    CURRENT_SCHEMA_VERSION = 5
 
     def __init__(self, database: str | Path) -> None:
         requested = str(database)

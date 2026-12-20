@@ -120,7 +120,7 @@ class SQLiteEvidenceStore:
         """Atomically persist one attempt and, when supplied, its evidence record."""
         if not topic.strip() or not source_url.strip() or not status.strip():
             raise ValueError("topic, source_url and status must be non-empty")
-        if isinstance(bytes_received, bool) or bytes_received < 0:
+        if isinstance(bytes_received, bool) or not isinstance(bytes_received, int) or bytes_received < 0:
             raise ValueError("bytes_received must be a non-negative integer")
         if retrieved_at.tzinfo is None or retrieved_at.utcoffset() is None:
             raise ValueError("retrieved_at must be timezone-aware")

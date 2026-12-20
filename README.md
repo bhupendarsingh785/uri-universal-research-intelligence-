@@ -29,6 +29,10 @@ For each meaningful change: define acceptance criteria, implement one complete v
 
 A passing test suite is evidence, not proof that a system has zero defects. URI will report verified scope and known limitations honestly.
 
+## Master architecture and execution map
+
+The complete target architecture, dependency map, research lifecycle, connector catalogue, data model, threat model, testing strategy, phased delivery gates, and risk register are maintained in [`docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md`](docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md). This is a target-state plan; it does not imply that every listed subsystem is implemented.
+
 ## Current implementation status
 
 The repository contains an early Python core: validated evidence records, SQLite persistence and metadata search, bounded allow-listed HTTPS text acquisition, multi-topic fetch coordination, validated research plans, a plan execution bridge, a durable research-attempt ledger, and conservative HTML metadata/visible-text extraction. These are implemented code paths, not a complete research product. Automated source discovery, PDF/scientific dataset connectors, robots/terms enforcement, evidence synthesis, model training, agent orchestration, user interfaces, and production operations remain unimplemented. See `docs/IMPLEMENTED_CAPABILITIES_AND_STATUS.md` and `docs/REQUIREMENT_TRACEABILITY.md` for scope and verification status.

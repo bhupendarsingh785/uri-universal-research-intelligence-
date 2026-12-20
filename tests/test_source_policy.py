@@ -86,3 +86,26 @@ def test_policy_rejects_naive_timestamps_and_bad_action_types():
         record(reviewed_at=datetime(2026, 12, 19))
     with pytest.raises(TypeError, match="SourceAction"):
         record(allowed_actions={"metadata"})
+
+
+def test_registry_rejects_nonstandard_ports_and_ambiguous_urls(tmp_path):
+    registry = SourcePolicyRegistry(tmp_path / "policy.sqlite")
+    registry.add(record())
+    for url in (
+        "https://research.example:8443/a",
+        "https://research.example\\@evil.example/a",
+        "https://research.example/a with spaces",
+    ):
+        assert registry.evaluate(
+            url=url, action=SourceAction.METADATA, now=NOW
+        )["allowed"] is False
+
+
+def test_registry_survives_repeated_short_lived_connections(tmp_path):
+    registry = SourcePolicyRegistry(tmp_path / "policy.sqlite")
+    policy_id = registry.add(record())
+    for _ in range(100):
+        assert registry.evaluate(
+            url="https://research.example/a", action=SourceAction.METADATA, now=NOW
+        )["allowed"] is True
+    assert len(registry.history(policy_id)) == 1

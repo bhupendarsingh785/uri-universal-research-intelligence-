@@ -48,8 +48,8 @@ def test_agent_store_refuses_future_schema(tmp_path):
     store = SQLiteAgentStore(path)
     import sqlite3
     with sqlite3.connect(path) as db:
-        db.execute("DELETE FROM schema_migrations")
-        db.execute("INSERT INTO schema_migrations(version) VALUES (999)")
+        db.execute("DELETE FROM agent_schema_migrations")
+        db.execute("INSERT INTO agent_schema_migrations(version) VALUES (999)")
     with pytest.raises(RuntimeError, match="newer"):
         SQLiteAgentStore(path)
 

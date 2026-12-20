@@ -16,7 +16,7 @@ def test_structured_planner_creates_open_domain_task_graph():
             {"task_id": "a", "goal": "Research quantum gravity", "capability": "quantum_gravity",
              "action_class": "research", "depends_on": [], "context": [["depth", "expert"]]},
             {"task_id": "b", "goal": "Synthesize evidence", "capability": "evidence_synthesis",
-             "action_class": "analysis", "depends_on": ["a"]},
+             "action_class": "research", "depends_on": ["a"]},
         ]}
     planner = StructuredPlanner(complete)
     tasks = planner("  Explore quantum gravity  ")

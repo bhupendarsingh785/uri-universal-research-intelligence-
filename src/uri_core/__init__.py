@@ -22,6 +22,7 @@ from .agent_tools import ToolDefinition, ToolRegistry
 from .model_planner import StructuredPlanner, TASK_PLAN_SCHEMA
 from .agent_creator import StructuredAgentCreator, AGENT_SPEC_SCHEMA
 from .sandbox import DockerSandboxRunner, SandboxConfig, SandboxResult, SandboxUnavailable
+from .health import HealthMonitor, HealthObservation, HealthReport, HealthResult, HealthStatus
 
 __all__ = [
     "EvidenceRecord",
@@ -81,4 +82,9 @@ __all__ = [
     "SandboxConfig",
     "SandboxResult",
     "SandboxUnavailable",
+    "HealthMonitor",
+    "HealthObservation",
+    "HealthReport",
+    "HealthResult",
+    "HealthStatus",
 ]

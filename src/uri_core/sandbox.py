@@ -198,10 +198,12 @@ class DockerSandboxRunner:
         shutil.rmtree(result.workspace.parent, ignore_errors=True)
 
     @staticmethod
-    def promote(result: SandboxResult, destination: str | Path) -> Path:
-        """Copy a successful sandbox workspace to a new path; caller must review it."""
+    def promote(result: SandboxResult, destination: str | Path, *, approved: bool = False) -> Path:
+        """Copy a successful sandbox workspace after explicit review and approval."""
         if not isinstance(result, SandboxResult) or not result.success:
             raise ValueError("only a successful sandbox result can be promoted")
+        if approved is not True:
+            raise PermissionError("sandbox artifact promotion requires explicit approval")
         target = Path(destination)
         if target.exists():
             raise FileExistsError("promotion destination already exists")

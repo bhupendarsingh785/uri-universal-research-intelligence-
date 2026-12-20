@@ -36,3 +36,7 @@ def test_health_observation_bounds_json_details():
         HealthObservation(True, "ok", {"bad": float("nan")})
     with pytest.raises(ValueError, match="16 KiB"):
         HealthObservation(True, "ok", {"large": "x" * 20000})
+
+
+def test_empty_health_monitor_is_unknown_not_healthy():
+    assert HealthMonitor().run().status is HealthStatus.DEGRADED

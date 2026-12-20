@@ -117,3 +117,5 @@ Official references reviewed:
 - Responses API create: https://developers.openai.com/api/reference/resources/responses/methods/create
 - Structured Outputs: https://developers.openai.com/api/docs/guides/structured-outputs
 - API authentication and key handling: https://developers.openai.com/api/reference/overview
+
+`create_head_agent_runtime(...)` is the composition root: it wires the SQLite registry, model client, StructuredPlanner, StructuredAgentCreator, ToolRegistry and HealthMonitor without making a network call during startup. The deployment supplies its database path, model ID, API-key environment variable, trusted executor builder, and approval/verifier callbacks. Tools are registered by trusted application code after construction.

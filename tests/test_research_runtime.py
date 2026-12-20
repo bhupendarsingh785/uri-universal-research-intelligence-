@@ -56,16 +56,20 @@ def test_runtime_denies_unapproved_action_before_dns_or_network(tmp_path):
     assert "source policy denied" in result.detail
 
 
-def test_runtime_allows_only_explicitly_approved_action(tmp_path):
+def test_runtime_allows_approved_action_to_reach_transport(tmp_path):
     registry = _approved_registry(tmp_path / "policy.sqlite")
+    calls = []
+
+    def controlled_resolver(host, port, type):
+        calls.append((host, port, type))
+        raise OSError("controlled DNS failure after policy approval")
+
     runtime = create_research_runtime(
         acquisition_policy=_policy(),
         source_policy_registry=registry,
         source_action=SourceAction.METADATA,
-        resolver=lambda *args, **kwargs: pytest.fail(
-            "this test must not reach DNS; use the low-level opener seam in transport tests"
-        ),
+        resolver=controlled_resolver,
     )
     result = runtime.fetcher.fetch("https://research.example/paper")
-    assert result.status is AcquisitionStatus.BLOCKED
-    assert "network" in (result.detail or "").lower() or "failed" in (result.detail or "").lower()
+    assert calls == [("research.example", 443, __import__("socket").SOCK_STREAM)]
+    assert result.status is AcquisitionStatus.NETWORK_ERROR

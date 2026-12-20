@@ -469,4 +469,4 @@ Added `OpenAlexProvider` for bounded Works metadata search. It maps OpenAlex IDs
 
 ### Source policy audit hardening
 
-The policy registry now enforces append-only event history with SQLite triggers that reject event updates and deletes. A newer review for the same host supersedes the previous active decision, including when a new decision is DENIED; an older approval can no longer remain effective behind a newer denial. Regression tests cover both invariants. CI for this additional hardening is pending on the exact current head.
+The policy registry now enforces append-only event history with SQLite triggers that reject event updates and deletes. A newer review for the same host supersedes the previous active decision, including when a new decision is DENIED; an older approval can no longer remain effective behind a newer denial. Regression tests cover both invariants. CI run #89 passed on Python 3.11, 3.12, and 3.13 for commit 3144c6a, including the immutable-history and supersession regressions.

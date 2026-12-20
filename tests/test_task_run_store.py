@@ -114,3 +114,19 @@ def test_task_run_listing_filters_by_run_and_state(tmp_path):
     store.transition_task_run(first["task_run_id"], state="running", expected_state="pending")
     assert len(store.list_task_runs(run_id="run-001", state="running")) == 1
     assert len(store.list_task_runs(run_id="run-002", state="pending")) == 1
+
+
+def test_idempotency_key_cannot_change_retry_budget(tmp_path):
+    store = SQLiteAgentStore(tmp_path / "tasks.sqlite")
+    create(store)
+    with pytest.raises(ValueError, match="different task"):
+        create(store, max_attempts=3)
+
+
+def test_system_modification_tasks_cannot_be_resumed_automatically(tmp_path):
+    store = SQLiteAgentStore(tmp_path / "tasks.sqlite")
+    task = create(store, action_class="modify_system", idempotency_key=None)
+    store.transition_task_run(task["task_run_id"], state="running", expected_state="pending")
+    store.recover_interrupted_task_runs()
+    with pytest.raises(PermissionError, match="system-modifying"):
+        store.resume_task_run(task["task_run_id"])

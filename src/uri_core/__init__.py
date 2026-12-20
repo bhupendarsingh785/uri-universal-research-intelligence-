@@ -7,6 +7,7 @@ from .acquisition import AcquisitionResult, AcquisitionStatus, SourcePolicy, Tex
 from .research_plan import ResearchPlan, ResearchTopic
 from .research import MultiTopicResearchRunner, TopicSourceResult
 from .plan_runner import ResearchPlanRunner
+from .research_runtime import ResearchRuntime, create_research_runtime
 from .discovery import (
     DiscoveredSource, CrossrefProvider, ArxivProvider, EuropePMCProvider,
     OpenAlexProvider, PubMedProvider, SourceDiscovery,
@@ -29,6 +30,8 @@ __all__ = [
     "MultiTopicResearchRunner",
     "TopicSourceResult",
     "ResearchPlanRunner",
+    "ResearchRuntime",
+    "create_research_runtime",
     "DiscoveredSource",
     "CrossrefProvider",
     "ArxivProvider",

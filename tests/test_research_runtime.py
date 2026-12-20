@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import socket
 
 import pytest
 
@@ -71,5 +72,5 @@ def test_runtime_allows_approved_action_to_reach_transport(tmp_path):
         resolver=controlled_resolver,
     )
     result = runtime.fetcher.fetch("https://research.example/paper")
-    assert calls == [("research.example", 443, __import__("socket").SOCK_STREAM)]
+    assert calls == [("research.example", 443, socket.SOCK_STREAM)]
     assert result.status is AcquisitionStatus.NETWORK_ERROR

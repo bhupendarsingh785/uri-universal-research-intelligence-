@@ -1,0 +1,68 @@
+# URI Head Agent and Agent Factory — Architecture V1
+
+**Status:** Initial executable orchestration control-plane slice. Not a claim of a fully autonomous or human-level AI.
+**Compatibility:** Additive. Existing research runtime and source-policy enforcement remain separate dependencies.
+
+## Product requirement
+
+URI has one logical **Head Agent** (Chief Intelligence Orchestrator) responsible for coordinating the whole system. It plans work, selects and creates specialists, delegates tasks, checks outputs, observes health, maintains an auditable record, and proposes safe system improvements. It is model-provider agnostic: reasoning models are replaceable adapters, while the control plane and policy remain deterministic.
+
+There is no fixed domain allow-list. A specialist can declare a new capability string for any field or task. Capability breadth is not the same as unrestricted authority: research, analysis, learning, and artifact creation should be broadly available; production mutation, destructive operations, credential access, deployment, and external side effects require explicit policy and approval.
+
+## Logical architecture
+
+1. **Head Agent / Chief Orchestrator**
+   - Goal understanding and decomposition via an injected planner/model adapter.
+   - Selects agents by declared capability and availability.
+   - Delegates, tracks outcomes, verifies results, and records audit events.
+   - Maintains a system-level view through pluggable state, telemetry, and memory adapters.
+2. **Agent Factory**
+   - Builds agents from arbitrary domain-specific AgentSpec contracts.
+   - Supports model, prompt, tools, skills, knowledge collections, and executor adapters.
+   - New agent definitions are versioned and tested before promotion.
+3. **Agent Registry**
+   - Tracks identity, purpose, capability, version, tools, state and task outcomes.
+   - Initial implementation is in-memory; durable SQLite/PostgreSQL persistence is a required next step.
+4. **Specialist agents**
+   - Research, science, engineering, software, testing, security, data, language creation, and future domains.
+   - No assumption that every specialist already exists.
+5. **Verification and quality**
+   - Each task can be checked by a separate verifier.
+   - Failed output is not silently accepted; failing agents are marked failed pending diagnosis/recovery.
+6. **System maintenance**
+   - Head Agent can inspect health and propose patches, tests, migrations, and rollback plans.
+   - Generated code runs only in an isolated build/test sandbox.
+   - Protected branch changes, destructive data operations, secret changes, releases and deployment remain approval-gated.
+
+## Executable first slice
+
+`uri_core.agents` currently provides:
+- Immutable `AgentSpec` and `AgentTask` contracts.
+- Thread-safe in-memory `AgentRegistry`.
+- Extensible `AgentFactory` with injected executor builder.
+- `HeadAgent` planner/delegation/verification flow.
+- Generic capability strings (no closed domain list).
+- Approval gate for system mutation, destructive and external side-effect actions.
+- Task outcome and audit records; failed agents transition to FAILED.
+
+The planner and executor are injected interfaces. This slice does **not** include an LLM, durable memory, concurrent scheduling, tool sandbox, autonomous background loop, or automatic production self-modification. Those are subsequent implementation gates, not implied capabilities.
+
+## Required next stages
+
+- Persist agent definitions, runs, decisions and audit events with schema migrations.
+- Add model-router adapter with structured outputs, budgets, timeouts, cancellation and fallback.
+- Add task DAG, dependency resolution, bounded parallel scheduling, retries and idempotency.
+- Add typed tool registry with per-agent scoped credentials and universal source-policy/network gateway.
+- Add sandboxed code generation, static analysis, tests, fuzzing and reproducible builds.
+- Add health telemetry, anomaly detection, incident state, backup/restore and recovery drills.
+- Add memory retrieval with provenance, retention, correction and deletion.
+- Add evaluation harness: planning success, task success, citation correctness, tool error rate, recovery rate, cost and latency.
+- Add human approval workflow for protected system actions; record who approved what, when, and against which diff/checks.
+
+## Safety as system reliability, not capability restriction
+
+URI must not impose arbitrary topic or creation ceilings. It should support ambitious research and agent creation across domains. Guardrails are targeted at preserving integrity: isolation, least-privilege tool scopes, resource budgets, approval for irreversible/external actions, audit trails, backups, tests and rollback. A generated agent may explore and propose broadly, but must not be able to silently destroy data, leak secrets, bypass source rights, weaken tests, or mutate protected production state.
+
+## Verification
+
+The unit suite covers arbitrary capability names, factory creation, delegation, missing specialists, output verification, failure-state transitions, duplicate names, planner limits and approval gates. CI evidence is required before this slice is called verified.

@@ -14,6 +14,19 @@ from datetime import datetime, timezone
 from typing import Callable, Protocol
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse implicit provider redirects; destinations need separate review."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _open_no_redirects(request, timeout: float):
+    """Open a fixed provider request without following HTTP redirects."""
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    return opener.open(request, timeout=timeout)
+
+
 @dataclass(frozen=True, slots=True)
 class DiscoveredSource:
     provider: str
@@ -107,7 +120,7 @@ class CrossrefProvider:
         self,
         mailto: str,
         timeout: float = 10.0,
-        opener: Callable = urllib.request.urlopen,
+        opener: Callable = _open_no_redirects,
         rate_limiter=None,
     ) -> None:
         if not isinstance(mailto, str) or "@" not in mailto or any(c.isspace() for c in mailto):
@@ -184,7 +197,7 @@ class ArxivProvider:
     def __init__(
         self,
         timeout: float = 10.0,
-        opener: Callable = urllib.request.urlopen,
+        opener: Callable = _open_no_redirects,
         rate_limiter=None,
     ) -> None:
         _validate_timeout(timeout)
@@ -256,7 +269,7 @@ class EuropePMCProvider:
     def __init__(
         self,
         timeout: float = 10.0,
-        opener: Callable = urllib.request.urlopen,
+        opener: Callable = _open_no_redirects,
         rate_limiter=None,
     ) -> None:
         _validate_timeout(timeout)
@@ -348,7 +361,7 @@ class OpenAlexProvider:
         mailto: str | None = None,
         api_key: str | None = None,
         timeout: float = 10.0,
-        opener: Callable = urllib.request.urlopen,
+        opener: Callable = _open_no_redirects,
         rate_limiter=None,
     ) -> None:
         _validate_timeout(timeout)
@@ -466,7 +479,7 @@ class PubMedProvider:
         tool: str = "URIResearch",
         api_key: str | None = None,
         timeout: float = 10.0,
-        opener: Callable = urllib.request.urlopen,
+        opener: Callable = _open_no_redirects,
         rate_limiter=None,
     ) -> None:
         _validate_timeout(timeout)

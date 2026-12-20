@@ -598,3 +598,14 @@ Exact-head CI verification is pending for this addendum.
 - Added ProductionAcceptance: runtime health, agent database integrity, backup/restore, isolated worker lease/heartbeat/fencing smoke test on restored copy, evidence database integrity, model route configuration, and required live-model/sandbox probes. Missing probes are skipped and make release_eligible false.
 - CI now includes compileall, pip consistency, Ruff correctness checks and pip-audit dependency scanning. Exact-head verification pending.
 - This is a gated candidate pipeline and preflight report, not an autonomous deployer. Protected branch merge, target cloud provisioning, real production rollback, multi-host fault injection, load/performance, penetration testing and infrastructure-specific acceptance remain open.
+
+
+## Addendum — PostgreSQL multi-host backend (2026-12-20)
+
+- Added optional `PostgresWorkerQueue` using psycopg v3, PostgreSQL transactions and `FOR UPDATE SKIP LOCKED` for cross-host claims.
+- PostgreSQL task table includes idempotency, DAG dependencies, owner, expiry, heartbeat, monotonically increasing fencing token, retry budget/schedule and append-only worker event log.
+- Claim, heartbeat, completion, retry/failure, dependency reconciliation and lease reaping are database-transactional.
+- Existing `PersistentWorker` lifecycle can use the PostgreSQL queue as a shared multi-host coordination backend.
+- Added optional `postgres` dependency extra and dedicated GitHub Actions PostgreSQL service integration job.
+- Automatic claims/replays remain READ/RESEARCH only. Production database provisioning, TLS/secret management, failover/partition testing, external side-effect fencing and load/latency SLO acceptance remain environment-dependent.
+- Exact-head CI and PostgreSQL service integration are pending.

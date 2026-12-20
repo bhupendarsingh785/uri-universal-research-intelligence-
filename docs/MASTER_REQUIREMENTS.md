@@ -239,3 +239,13 @@ See `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md` for REQ-LANG-001..0
 - **REQ-REPAIR-004 — Rollback contract:** Promotion failure MUST invoke a defined rollback/reconciliation path or report rollback unavailable/failed. Never claim rollback success without callback success.
 - **REQ-REPAIR-005 — No autonomous protected writes:** URI MUST NOT auto-merge, push to protected branches, or deploy production from generated code without explicit operator authorization.
 - **REQ-REPAIR-006 — Production acceptance:** Release eligibility MUST require health, backup/restore, database integrity, worker fencing, configured model route, live model probe, sandbox probe and target-environment checks. Skipped checks MUST prevent release eligibility.
+
+
+## 22. Multi-host PostgreSQL execution backend (P0)
+
+- **REQ-DIST-001 — Shared coordination authority:** Multi-host workers MUST use a server-side transactional coordination store; local SQLite is single-host only.
+- **REQ-DIST-002 — Atomic claim:** Competing workers MUST use row-level lock/skip-locked semantics or an equivalent atomic claim protocol.
+- **REQ-DIST-003 — Fencing and lease safety:** Each claim MUST issue a monotonic fencing token; heartbeat and terminal writes MUST validate current owner/token/expiry.
+- **REQ-DIST-004 — DAG-aware dispatch:** A task MUST NOT be claimed until all declared dependencies succeeded; terminal dependency failure MUST block descendants.
+- **REQ-DIST-005 — Replay safety:** Automatic retry/reclaim MUST be limited to idempotent read-only actions and classified transient failures until external side-effect reconciliation exists.
+- **REQ-DIST-006 — Multi-host integration:** PostgreSQL concurrency, lock contention, expiry, fencing, retry and restart behavior MUST be exercised against a real PostgreSQL service in CI.

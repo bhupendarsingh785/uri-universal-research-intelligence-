@@ -47,8 +47,8 @@ results = ResearchPlanRunner(fetcher).run(plan)
 
 - This bridge does not discover URLs or crawl domains.
 - It does not automatically approve source terms or add hosts to policy.
-- It does not persist acquired content to the evidence registry.
-- It does not parse HTML, PDF, datasets, scientific formats, or citations.
+- Persistence is available through the separate `EvidenceRegistry.ingest_research_results` call; the runner itself remains side-effect free.
+- HTML metadata and visible text extraction is implemented; PDF, datasets, scientific formats, and citation parsing remain unsupported.
 - It does not score source truthfulness or synthesize/resolve conflicting claims.
 - A caller must explicitly configure and inject a policy-enforcing fetcher.
 
@@ -84,3 +84,22 @@ attempts = registry.search_attempts(topic="Topic A")
 
 The persistence API does not yet extract publisher/title/date/license from
 documents, parse PDFs or datasets, or provide a distributed database.
+
+## HTML metadata extraction
+
+When a successful acquisition has content type `text/html`, the registry uses
+`uri_core.metadata.extract_html_page` to extract conservative metadata from
+standard HTML title/meta/link elements and visible text. Supported fields are
+title (Open Graph, Twitter, then title element), author, publisher/site name,
+publication timestamp, license label or license link, and canonical URL.
+Script, style, noscript, template, and SVG contents are excluded from visible
+text. No scripts are executed and no follow-up network requests are made.
+
+Metadata values are untrusted source-provided claims, not verified facts.
+Malformed publication dates are omitted. If a title is unavailable, the source
+URL remains a clearly marked fallback. The canonical URL is retained as
+metadata; it does not silently replace the requested source URL or bypass
+acquisition policy.
+
+Tests: `tests/test_metadata.py` and the HTML ingestion regression in
+`tests/test_research_persistence.py`.

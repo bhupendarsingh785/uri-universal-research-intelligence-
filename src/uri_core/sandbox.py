@@ -141,40 +141,52 @@ class DockerSandboxRunner:
             for key, value in sorted(env.items()):
                 args.extend(["--env", f"{key}={value}"])
             args.extend([self.config.image, *command])
+            process = subprocess.Popen(
+                args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, shell=False,
+                env={"PATH": os.environ.get("PATH", "")},
+            )
+            buffers = [bytearray(), bytearray()]
+            truncated = [False, False]
+
+            def drain(stream, index):
+                while True:
+                    chunk = stream.read(65536)
+                    if not chunk:
+                        break
+                    remaining = self.config.max_output_bytes - len(buffers[index])
+                    if remaining > 0:
+                        buffers[index].extend(chunk[:remaining])
+                    if len(chunk) > remaining:
+                        truncated[index] = True
+
+            readers = [
+                threading.Thread(target=drain, args=(process.stdout, 0), daemon=True),
+                threading.Thread(target=drain, args=(process.stderr, 1), daemon=True),
+            ]
+            for reader in readers:
+                reader.start()
+            timed_out = False
             try:
-                completed = subprocess.run(
-                    args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE, timeout=self.config.timeout_seconds,
-                    check=False, shell=False, env={"PATH": os.environ.get("PATH", "")},
-                )
-                stdout_raw = completed.stdout[:self.config.max_output_bytes]
-                stderr_raw = completed.stderr[:self.config.max_output_bytes]
-                truncated = (
-                    len(completed.stdout) > self.config.max_output_bytes
-                    or len(completed.stderr) > self.config.max_output_bytes
-                )
-                return SandboxResult(
-                    completed.returncode,
-                    stdout_raw.decode("utf-8", errors="replace"),
-                    stderr_raw.decode("utf-8", errors="replace"),
-                    copied_workspace, False, truncated,
-                )
-            except subprocess.TimeoutExpired as exc:
+                process.wait(timeout=self.config.timeout_seconds)
+            except subprocess.TimeoutExpired:
+                timed_out = True
                 subprocess.run(
                     [docker, "kill", name], stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     timeout=10, check=False, shell=False,
                     env={"PATH": os.environ.get("PATH", "")},
                 )
-                stdout = (exc.stdout or b"")[:self.config.max_output_bytes]
-                stderr = (exc.stderr or b"")[:self.config.max_output_bytes]
-                return SandboxResult(
-                    -1, stdout.decode("utf-8", errors="replace"),
-                    stderr.decode("utf-8", errors="replace"),
-                    copied_workspace, True,
-                    len(exc.stdout or b"") > self.config.max_output_bytes
-                    or len(exc.stderr or b"") > self.config.max_output_bytes,
-                )
+                process.kill()
+                process.wait()
+            for reader in readers:
+                reader.join(timeout=5)
+            return SandboxResult(
+                -1 if timed_out else process.returncode,
+                bytes(buffers[0]).decode("utf-8", errors="replace"),
+                bytes(buffers[1]).decode("utf-8", errors="replace"),
+                copied_workspace, timed_out, any(truncated),
+            )
         except Exception:
             shutil.rmtree(temporary_root, ignore_errors=True)
             raise

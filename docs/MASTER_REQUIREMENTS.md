@@ -154,3 +154,22 @@ Assign stable IDs to requirements. For each ID record: design section, implement
 6. System mutation cannot bypass backups/checkpoints, isolated tests, regression checks, audit and rollback policy.
 7. Evaluation reports measurable success/failure, evidence quality, latency, resource use and cost; no “perfect intelligence” assertion without evidence.
 8. Agent definitions, memory and audit history survive restart after durable persistence is implemented and tested.
+
+
+## 15. Capability breadth and proportional safeguards (P0)
+
+**User-confirmed principle:** URI must not impose arbitrary limits on research, learning, technology exploration, agent creation, or creation work merely in the name of safety. Capability breadth is a core product objective.
+
+- **REQ-CAPABILITY-001 — Open-ended domain support:** Do not use a closed domain allow-list for research questions, learning topics, specialist-agent capability names, or user-requested creation tasks.
+- **REQ-CAPABILITY-002 — No artificial capability ceiling:** New scientific, technical, creative, and engineering domains can be explored and new specialists can be designed without requiring the domain to have been anticipated in advance.
+- **REQ-CAPABILITY-003 — Proportional safeguards:** Apply controls to concrete actions and risks (for example unauthorized access, destructive writes, secret exposure, unsafe execution, source-rights violations, or irreversible external side effects), not blanket suppression of a topic or legitimate research domain.
+- **REQ-CAPABILITY-004 — Preserve user intent:** When a safeguard is required, keep safe research, explanation, simulation, design, and offline validation available; explain the specific action boundary and offer the closest safe execution path.
+- **REQ-CAPABILITY-005 — Integrity-first autonomy:** Broad exploration and agent creation must coexist with auditability, least-privilege tools, backups, isolated execution, independent tests, rollback and explicit approval for protected production actions.
+
+## 16. Versioned evidence and claim-level synthesis (P0)
+
+- **REQ-EVIDENCE-001 — Immutable revisions:** Evidence updates MUST append a versioned snapshot with content fingerprint and provenance; prior versions MUST remain retrievable.
+- **REQ-EVIDENCE-002 — Claim-level citations:** Every synthesized claim intended to be source-backed MUST link to exact evidence record/version and, where available, a precise quote/span.
+- **REQ-EVIDENCE-003 — Verification traceability:** Verification decisions MUST record verifier identity, status, rationale and time. A claim MUST NOT be marked verified without supporting evidence; unresolved contradictions MUST remain visible and block verified status.
+- **REQ-EVIDENCE-004 — Distinguish claim classes:** Facts, inferences, calculations, hypotheses and recommendations MUST be explicitly distinguished.
+- **REQ-EVIDENCE-005 — No truth-by-label:** A verification status or model confidence score is not proof of scientific truth. Semantic entailment, source independence, uncertainty and contradiction evaluation require measured, separately tested methods.

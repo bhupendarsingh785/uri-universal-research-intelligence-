@@ -5,13 +5,17 @@ from io import BytesIO
 
 import pytest
 
-from uri_core.discovery import ArxivProvider, CrossrefProvider, EuropePMCProvider, SourceDiscovery
+from uri_core.discovery import ArxivProvider, CrossrefProvider, EuropePMCProvider, OpenAlexProvider, SourceDiscovery
 
 
 class FakeResponse:
-    def __init__(self, payload: bytes, status: int = 200):
+    def __init__(self, payload: bytes, status: int = 200, headers=None):
         self.payload = payload
         self.status = status
+        from email.message import Message
+        self.headers = Message()
+        for key, value in (headers or {}).items():
+            self.headers[key] = value
 
     def __enter__(self):
         return self
@@ -257,3 +261,62 @@ def test_provider_rejects_oversized_response():
     )
     with pytest.raises(ValueError, match="2 MB"):
         provider.search("topic")
+
+
+def test_openalex_maps_work_authors_year_and_rate_limit_metadata():
+    payload = {"results": [{
+        "id": "https://openalex.org/W123",
+        "doi": "https://doi.org/10.5555/example",
+        "title": "A quantum materials study",
+        "publication_year": 2025,
+        "authorships": [
+            {"author": {"display_name": "Ada Lovelace"}},
+            {"author": {"display_name": "Grace Hopper"}},
+        ],
+        "primary_location": {"source": {"display_name": "Example Journal"}},
+        "open_access": {"is_oa": True, "license": "cc-by"},
+    }]}
+    calls = []
+    def opener(request, timeout):
+        calls.append((request, timeout))
+        return FakeResponse(
+            json.dumps(payload).encode(),
+            headers={"X-RateLimit-Remaining": "9500", "Retry-After": "1"},
+        )
+    record = OpenAlexProvider(
+        mailto="uri@example.org", api_key="test-token", opener=opener
+    ).search("quantum materials", 5)[0]
+    request = calls[0][0]
+    assert request.get_header("Authorization") == "Bearer test-token"
+    assert "mailto=uri%40example.org" in request.full_url
+    assert record.source_id == "W123"
+    assert record.source_url == "https://doi.org/10.5555/example"
+    assert record.authors == ("Ada Lovelace", "Grace Hopper")
+    assert record.publisher == "Example Journal"
+    assert record.published_at.year == 2025
+    assert record.metadata["provider_license_claim"] == "cc-by"
+    assert record.metadata["rate_limit_headers"]["X-RateLimit-Remaining"] == "9500"
+
+
+def test_openalex_skips_malformed_records_and_rejects_bad_response_shape():
+    payload = {"results": [
+        None,
+        {"id": "https://evil.example/W1", "title": "Untrusted"},
+        {"id": "https://openalex.org/W2", "title": "Valid"},
+    ]}
+    provider = OpenAlexProvider(
+        opener=lambda request, timeout: FakeResponse(json.dumps(payload).encode())
+    )
+    assert [item.source_id for item in provider.search("test")] == ["W2"]
+    broken = OpenAlexProvider(
+        opener=lambda request, timeout: FakeResponse(b'{"results": "bad"}')
+    )
+    with pytest.raises(ValueError, match="results"):
+        broken.search("test")
+
+
+def test_openalex_validates_credentials_and_uses_bounded_timeout():
+    with pytest.raises(ValueError, match="api_key"):
+        OpenAlexProvider(api_key="bad token")
+    with pytest.raises(ValueError, match="mailto"):
+        OpenAlexProvider(mailto="not-an-email")

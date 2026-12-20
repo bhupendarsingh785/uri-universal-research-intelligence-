@@ -50,3 +50,7 @@ python -m pytest
 ```
 
 The registry is not a web crawler, dataset downloader, model trainer, or complete URI platform. See docs/RESEARCH_EVIDENCE_REGISTRY.md for scope and limitations. CI is configured for Python 3.11–3.13; a CI run must pass before this slice is marked verified.
+
+## Source permissions and acquisition safety
+
+URI now includes an auditable source-policy registry (docs/SOURCE_POLICY_REGISTRY.md) that separates provider license claims from explicit operator-reviewed permission, scopes approval to metadata/full-text/dataset actions, expires and revokes approvals, and fails closed. Production wiring must make this registry mandatory and apply network egress restrictions; the optional compatibility hook is not production certification.

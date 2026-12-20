@@ -58,3 +58,9 @@ The registry is not a web crawler, dataset downloader, model trainer, or complet
 ## Source permissions and acquisition safety
 
 URI now includes an auditable source-policy registry (docs/SOURCE_POLICY_REGISTRY.md) that separates provider license claims from explicit operator-reviewed permission, scopes approval to metadata/full-text/dataset actions, expires and revokes approvals, and fails closed. Production wiring must make this registry mandatory and apply network egress restrictions; the optional compatibility hook is not production certification.
+
+
+
+## Master execution and verification control
+
+The evidence-based repository audit snapshot (inventory, test-module counts, verified boundaries, CI evidence and open release blockers) is recorded in [`docs/URI_REPOSITORY_AUDIT_2026-12-20.md`](docs/URI_REPOSITORY_AUDIT_2026-12-20.md). The complete dependency-ordered execution controls are in [`docs/URI_MASTER_EXECUTION_CONTROL_PLAN.md`](docs/URI_MASTER_EXECUTION_CONTROL_PLAN.md). These documents describe current gaps; they do not claim the full target platform is implemented.

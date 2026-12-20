@@ -1,0 +1,62 @@
+# URI Current Verification Status — 2026-12-20
+
+**Repository:** `bhupendarsingh785/uri-universal-research-intelligence-`  
+**Branch:** `uri/head-agent-orchestration-v1`  
+**Candidate commit:** `b7cd1b0710217e16d25899e8789978ed2e8d279b`  
+**PR:** [#9](https://github.com/bhupendarsingh785/uri-universal-research-intelligence-/pull/9) — open, draft, unmerged.  
+**CI run:** [50608060126](https://github.com/bhupendarsingh785/uri-universal-research-intelligence-/actions/runs/50608060126) — completed successfully.
+
+This file is the dated status snapshot for the candidate commit above. Older inventory and audit documents are historical snapshots and must not be read as current branch inventories without reconciling their commit identifiers.
+
+## Exact-head verification evidence
+
+The GitHub Actions run was tied to the exact candidate commit and reported four successful jobs:
+- Python 3.11 test job.
+- Python 3.12 test, dependency audit and Bandit job.
+- Python 3.13 test job.
+- PostgreSQL 16 integration job.
+
+The run's PR description records 350 passed tests on each supported Python version and 9/9 PostgreSQL integration tests. The PostgreSQL-only tests are skipped in the generic Python matrix and executed in the dedicated PostgreSQL service job; do not sum or describe these counts as one single test run.
+
+## Implemented in the candidate branch
+
+- URI Head Agent, specialist factory/delegation and bounded parallel DAG execution.
+- Durable task state, context, idempotency, cancellation and explicit safe resume.
+- SQLite single-host worker queue with lease/heartbeat/fencing.
+- PostgreSQL multi-host worker queue with transactional claims, `SKIP LOCKED`, leases, heartbeat, monotonic fencing, retries, dependency reconciliation and run recovery/summary.
+- Provider-neutral model routing with OpenAI Responses and Gemini GenerateContent adapters, policy allowlists, transient-only fallback and circuit breaker.
+- Immutable evidence records, provenance, exact quote spans, semantic claim triage and contradiction history.
+- Semantic judge results remain `NEEDS_REVIEW`; the system does not claim automated scientific truth certification.
+- Approval-gated self-repair, digest-pinned sandbox boundary, checkpoint manifest, promotion and rollback acknowledgement.
+- Production acceptance preflight that requires health, database, backup/restore, fencing, evidence, model and sandbox probes.
+- Hardened XML parsing with defusedxml and parameterized SQL paths.
+- CI: tests, compileall, pip consistency, Ruff correctness checks, pip-audit, Bandit and PostgreSQL integration.
+
+## Not verified / not complete
+
+- No production hosting target was selected or provisioned; no deployment has been performed.
+- No managed PostgreSQL HA, production TLS, connection pooler, backup retention, failover or disaster-recovery drill has been evidenced.
+- No real live OpenAI/Gemini credential-backed contract, quota, latency or budget test has been run.
+- No provider model weights have been trained or fine-tuned.
+- External side-effect sinks do not yet prove idempotency/fencing end-to-end; unsafe work remains quarantined from automatic replay.
+- No load/throughput/SLO, network partition/split-brain, penetration, sandbox-escape or cross-region failover test has been evidenced.
+- Semantic source independence and final scientific validation require independent/human review.
+- No production dashboard, on-call paging integration or exercised incident-response process is evidenced.
+- A passing CI run is not production certification and does not establish zero defects.
+
+## Required next gates
+
+1. Add and pass full Git-history secret scanning.
+2. Produce and retain release SBOM/provenance for a reproducible artifact.
+3. Add production telemetry and operational alert/runbook wiring.
+4. Validate PostgreSQL HA, TLS, pool sizing, backup restore, failover and network partitions on the selected host.
+5. Add downstream idempotency/fencing for each permitted external side effect.
+6. Run provider live tests with explicit credentials, data-class approvals and spend budgets.
+7. Run staging end-to-end, load, adversarial security and rollback drills.
+8. Obtain operator approval for production deployment and release.
+
+See [PRODUCTION_OPERATIONS_AND_RELEASE_GATES.md](PRODUCTION_OPERATIONS_AND_RELEASE_GATES.md) for the detailed operational acceptance specification.
+
+## Governance
+
+Keep PR #9 unmerged until the user explicitly approves merge. Do not deploy, alter protected branches, enable auto-merge or expose credentials without explicit authorization. Preserve URI's requirements independently from ASTRA and Toonistaan.

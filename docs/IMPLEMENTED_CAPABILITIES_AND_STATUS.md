@@ -482,3 +482,37 @@ Added `PubMedProvider` to `src/uri_core/discovery.py` and exported it from `uri_
 Added `SQLiteRateLimiter`, which atomically reserves per-provider request slots in a file-backed SQLite database using `BEGIN IMMEDIATE`. Multiple workers coordinate when configured with the same database file. All five scholarly adapters accept an optional `rate_limiter` and reserve a slot before each outbound request; PubMed reserves separately for ESearch and ESummary. Intervals are explicitly operator-supplied from current provider policy; no quotas are hard-coded. Tests cover sequential reservations across separate limiter instances, independent provider budgets, invalid configuration, missing providers, zero intervals, public export, PubMed's two-request integration, and rejection of an invalid limiter before network access.
 
 This is proactive pacing, not a complete quota/retry manager. Shared Retry-After cooldown, 429 retry scheduling, provider credit budgets, pagination, live provider validation, and production-wide mandatory injection remain outstanding. A shared SQLite file must have locking semantics suitable for the deployment; arbitrary network filesystems are not assumed safe. CI for this change is pending.
+
+
+## Addendum — Head Agent, persistent agent memory, scoped tools, sandbox, and evidence synthesis (2026-12-20)
+
+**Current implementation branch:** `uri/head-agent-orchestration-v1`  
+**PR:** #9 (open draft; not merged)  
+**Exact-head CI:** run 50600937252 passed 284 tests on each of Python 3.11, 3.12, and 3.13.
+
+Implemented and tested in this branch:
+
+- HeadAgent with structured planner injection, specialist selection/delegation, sequential dependency-aware task graph, cycle/missing-dependency rejection, failed-dependency propagation, output verification, health inspection and maintenance planning.
+- StructuredAgentCreator and AgentFactory for model-designed specialists with arbitrary capability names. Model-generated specifications cannot register executable code or grant tools outside the trusted catalogue.
+- OpenAI Responses API adapter for strict structured output, server-side environment credentials, redirect refusal, bounded request/response and timeout, and refusal/incomplete-response handling. A deployment must supply its model ID and API key; no key is stored in the repository.
+- SQLite-backed agent registry and schema migrations, persisted agent definitions, task counters and audit events. Restarted agents remain disabled until their runtime executor is explicitly rebound.
+- Versioned per-agent/global memory with provenance, trust labels, expiry, default exclusion of untrusted entries, append-only revisions and tombstones.
+- Exact-name ToolRegistry with per-agent allow-lists, input/output validators, invocation failure audit and high-impact action approvals.
+- HealthMonitor and HeadAgent maintenance planning. No automatic scheduled health checks or background repair loop is claimed.
+- Digest-pinned, opt-in DockerSandboxRunner with no network, non-root execution, dropped capabilities, read-only container root, bounded CPU/memory/PIDs/tmpfs/time/output, symlink rejection and explicit artifact-promotion approval. Hardened/rootless host configuration and adversarial escape testing remain deployment requirements.
+- SQLite agent-store atomic backup and integrity verification.
+- Evidence schema migration v2 with immutable evidence versions, SHA-256 snapshot fingerprints and legacy v1 backfill.
+- Evidence schema migration v3 with claim records, exact evidence-version citations/quote spans, verification decisions and contradiction links. Verification labels are recorded decisions, not automatic proof of truth.
+- Master requirements now preserve open-ended research/creation capability and include Head Agent, capability breadth, evidence revision, claim citation, and language-creation requirements.
+
+Not yet implemented or not verified:
+
+- Parallel multi-agent scheduling, cancellation, durable task checkpoints, retry/idempotency and task recovery.
+- Multi-tenant encrypted memory, distributed agent registry, signed agent identities, short-lived delegated credentials and full credential revocation.
+- Live model integration with a configured deployment key/model, provider routing/fallback, measured quality/cost evaluation and budget enforcement.
+- Automatic self-repair/upgrade pipeline that connects sandbox validation to protected repository promotion, rollback and release.
+- Scheduled health monitoring, alerts, off-site encrypted backups and restore drills.
+- Semantic claim entailment, source-independence evaluation, automatic contradiction discovery, vector/hybrid retrieval and reranking.
+- Executable Language Creator/compiler/interpreter workbench, advanced scientific formats, full connector catalogue, and full operational release/security/performance gates.
+
+A green unit/CI suite is evidence for the implemented slice only; it does not establish that URI as a whole is complete or defect-free.

@@ -1,3 +1,7 @@
+> **Historical snapshot warning (2026-12-20):** This traceability table predates the Head Agent, durable worker, model-routing, semantic evidence and governed repair increments. Its old CI-pending statements are not current. Use [URI_CURRENT_REQUIREMENT_TRACEABILITY_2026-12-20.md](URI_CURRENT_REQUIREMENT_TRACEABILITY_2026-12-20.md) for the current candidate-branch mapping and verification evidence. The original content below is retained as history.
+
+---
+
 # Requirement Traceability — baseline
 
 This table maps the first implemented vertical slice to the current master requirements. Status is deliberately conservative: code has been committed, but the test suite has not yet been observed passing in CI.

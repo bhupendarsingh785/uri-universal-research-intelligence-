@@ -333,3 +333,63 @@ def test_openalex_and_source_policy_are_exported_as_public_core_apis():
     assert SourceAction.METADATA.value == "metadata"
     assert SourcePolicyRecord.__name__ == "SourcePolicyRecord"
     assert SourcePolicyRegistry.__name__ == "SourcePolicyRegistry"
+
+
+def test_pubmed_search_uses_sequential_esearch_then_esummary_and_maps_metadata():
+    search = {"esearchresult": {"idlist": ["12345", "67890"]}}
+    summary = {"result": {
+        "uids": ["12345", "67890"],
+        "12345": {
+            "uid": "12345", "title": "A PubMed research article",
+            "authors": [{"name": "Ada Lovelace"}],
+            "fulljournalname": "Example Medical Journal",
+            "pubdate": "2025 Jan 12",
+            "articleids": [{"idtype": "pubmed", "value": "12345"},
+                           {"idtype": "doi", "value": "10.5555/pubmed"}],
+            "pubtype": ["Journal Article"],
+        },
+        "67890": {"uid": "67890", "title": "Second article", "authors": []},
+    }}
+    calls = []
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        payload = search if "esearch.fcgi" in request.full_url else summary
+        return FakeResponse(json.dumps(payload).encode())
+    records = PubMedProvider(email="dev@example.org", tool="URIResearch", opener=opener).search("neuroscience", 5)
+    assert len(calls) == 2
+    assert "esearch.fcgi" in calls[0] and "esummary.fcgi" in calls[1]
+    assert all("email=dev%40example.org" in call and "tool=URIResearch" in call for call in calls)
+    assert records[0].provider == "pubmed"
+    assert records[0].source_id == "12345"
+    assert records[0].source_url == "https://pubmed.ncbi.nlm.nih.gov/12345/"
+    assert records[0].authors == ("Ada Lovelace",)
+    assert records[0].published_at.isoformat() == "2025-01-12T00:00:00+00:00"
+    assert records[0].metadata["doi"] == "10.5555/pubmed"
+
+
+def test_pubmed_empty_search_does_not_issue_esummary_request():
+    calls = []
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        return FakeResponse(b'{"esearchresult":{"idlist":[]}}')
+    assert PubMedProvider(email="dev@example.org", opener=opener).search("no match") == ()
+    assert len(calls) == 1
+
+
+def test_pubmed_validates_registered_contact_and_api_key():
+    with pytest.raises(ValueError, match="email"):
+        PubMedProvider(email="invalid")
+    with pytest.raises(ValueError, match="tool"):
+        PubMedProvider(email="dev@example.org", tool="URI Research")
+    with pytest.raises(ValueError, match="api_key"):
+        PubMedProvider(email="dev@example.org", api_key="bad token")
+
+
+def test_pubmed_sends_api_key_without_exposing_it_in_user_agent():
+    calls = []
+    def opener(request, timeout):
+        calls.append(request)
+        return FakeResponse(b'{"esearchresult":{"idlist":[]}}')
+    PubMedProvider(email="dev@example.org", api_key="secret-token", opener=opener).search("test")
+    assert "api_key=secret-token" in calls[0].full_url
+    assert "secret-token" not in calls[0].get_header("User-agent")

@@ -167,6 +167,16 @@ class AgentRegistry:
             except KeyError as exc:
                 raise KeyError(f"unknown agent: {agent_id}") from exc
 
+    def get_by_name(self, name: str) -> AgentRecord:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("agent name must be a non-empty string")
+        key = name.strip().casefold()
+        with self._lock:
+            for record in self._records.values():
+                if record.spec.name.casefold() == key:
+                    return record
+        raise KeyError(f"unknown agent name: {name}")
+
     def bind_executor(self, agent_id: str, executor: Callable[[AgentTask], object]) -> AgentRecord:
         if not callable(executor):
             raise TypeError("executor must be callable")

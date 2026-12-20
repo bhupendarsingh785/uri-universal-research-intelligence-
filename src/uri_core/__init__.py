@@ -7,7 +7,7 @@ from .acquisition import AcquisitionResult, AcquisitionStatus, SourcePolicy, Tex
 from .research_plan import ResearchPlan, ResearchTopic
 from .research import MultiTopicResearchRunner, TopicSourceResult
 from .plan_runner import ResearchPlanRunner
-from .discovery import DiscoveredSource, CrossrefProvider, ArxivProvider, SourceDiscovery
+from .discovery import DiscoveredSource, CrossrefProvider, ArxivProvider, EuropePMCProvider, SourceDiscovery
 
 __all__ = [
     "EvidenceRecord",
@@ -27,5 +27,6 @@ __all__ = [
     "DiscoveredSource",
     "CrossrefProvider",
     "ArxivProvider",
+    "EuropePMCProvider",
     "SourceDiscovery",
 ]

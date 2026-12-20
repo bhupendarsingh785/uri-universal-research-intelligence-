@@ -76,3 +76,10 @@ def test_rate_limiter_zero_interval_does_not_sleep(tmp_path):
     )
     limiter.wait("local-test")
     assert sleeps == []
+
+@pytest.mark.parametrize("busy_timeout", [0, -1, True, math.inf, math.nan, "10"])
+def test_rate_limiter_rejects_invalid_busy_timeout(tmp_path, busy_timeout):
+    with pytest.raises(ValueError, match="busy_timeout"):
+        SQLiteRateLimiter(
+            tmp_path / "rate.sqlite", {"provider": 1}, busy_timeout=busy_timeout
+        )

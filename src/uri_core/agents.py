@@ -12,6 +12,8 @@ from threading import RLock
 from typing import Callable, Iterable, Protocol
 from uuid import uuid4
 
+from .agent_store import SQLiteAgentStore
+
 
 class AgentState(str, Enum):
     READY = "ready"
@@ -107,7 +109,7 @@ class AgentResult:
 class AgentRecord:
     agent_id: str
     spec: AgentSpec
-    executor: Callable[[AgentTask], object] = field(repr=False)
+    executor: Callable[[AgentTask], object] | None = field(repr=False)
     state: AgentState = AgentState.READY
     completed_tasks: int = 0
     failed_tasks: int = 0
@@ -116,9 +118,19 @@ class AgentRecord:
 class AgentRegistry:
     """Thread-safe in-memory registry; persistence adapter can be added separately."""
 
-    def __init__(self) -> None:
+    def __init__(self, store: SQLiteAgentStore | None = None) -> None:
+        if store is not None and not isinstance(store, SQLiteAgentStore):
+            raise TypeError("store must be a SQLiteAgentStore or None")
+        self.store = store
         self._records: dict[str, AgentRecord] = {}
         self._lock = RLock()
+        if self.store is not None:
+            for item in self.store.list_agents():
+                spec = AgentSpec(item["name"], item["purpose"], item["capabilities"],
+                    version=item["version"], tools=item["tools"],
+                    max_concurrent_tasks=item["max_concurrent_tasks"])
+                self._records[item["agent_id"]] = AgentRecord(item["agent_id"], spec, None,
+                    AgentState.DISABLED, item["completed_tasks"], item["failed_tasks"])
 
     def register(self, spec: AgentSpec, executor: Callable[[AgentTask], object]) -> AgentRecord:
         if not isinstance(spec, AgentSpec) or not callable(executor):

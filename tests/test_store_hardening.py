@@ -95,7 +95,7 @@ def test_schema_migration_baseline_is_recorded_once(tmp_path):
         versions = [row["version"] for row in db.execute(
             "SELECT version FROM schema_migrations ORDER BY version"
         )]
-    assert versions == [1, 2]
+    assert versions == [1, 2, 3]
 
 
 def test_store_rejects_database_from_newer_schema_version(tmp_path):

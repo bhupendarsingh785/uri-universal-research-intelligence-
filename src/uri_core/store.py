@@ -283,7 +283,10 @@ class SQLiteEvidenceStore:
     def add(self, record: EvidenceRecord) -> tuple[int, bool]:
         """Return (record_id, inserted); duplicate URLs never overwrite earlier evidence."""
         with self._connect() as db:
-            return self._insert_evidence(db, record)
+            record_id, inserted = self._insert_evidence(db, record)
+            if inserted:
+                self._append_evidence_version(db, record_id, record)
+            return record_id, inserted
 
     def record_research_attempt(
         self, *, topic: str, source_url: str, status: str,

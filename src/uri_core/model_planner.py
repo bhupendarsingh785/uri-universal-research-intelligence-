@@ -17,20 +17,20 @@ TASK_PLAN_SCHEMA: dict[str, Any] = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["task_id", "goal", "capability", "action_class", "depends_on"],
+                "required": ["task_id", "goal", "capability", "action_class", "depends_on", "context"],
                 "properties": {
-                    "task_id": {"type": "string", "minLength": 1},
-                    "goal": {"type": "string", "minLength": 1},
-                    "capability": {"type": "string", "minLength": 1},
+                    "task_id": {"type": "string"},
+                    "goal": {"type": "string"},
+                    "capability": {"type": "string"},
                     "action_class": {"type": "string", "enum": [item.value for item in ActionClass]},
                     "depends_on": {"type": "array", "items": {"type": "string"}},
                     "context": {
                         "type": "array",
                         "items": {
-                            "type": "array",
-                            "prefixItems": [{"type": "string"}, {"type": "string"}],
-                            "minItems": 2,
-                            "maxItems": 2,
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": ["key", "value"],
+                            "properties": {"key": {"type": "string"}, "value": {"type": "string"}},
                         },
                     },
                 },
@@ -85,7 +85,7 @@ class StructuredPlanner:
             if not isinstance(item, Mapping):
                 raise ValueError("each planned task must be an object")
             allowed = {"task_id", "goal", "capability", "action_class", "depends_on", "context"}
-            required = {"task_id", "goal", "capability", "action_class", "depends_on"}
+            required = {"task_id", "goal", "capability", "action_class", "depends_on", "context"}
             if set(item) - allowed or required - set(item):
                 raise ValueError("planned task has missing or unexpected fields")
             try:
@@ -97,11 +97,11 @@ class StructuredPlanner:
                 raise ValueError("task context must be an array")
             normalized_context = []
             for pair in context:
-                if not isinstance(pair, (list, tuple)) or len(pair) != 2:
-                    raise ValueError("context entries must be key/value pairs")
-                if not all(isinstance(part, str) for part in pair):
+                if not isinstance(pair, Mapping) or set(pair) != {"key", "value"}:
+                    raise ValueError("context entries must contain key and value")
+                if not isinstance(pair["key"], str) or not isinstance(pair["value"], str):
                     raise ValueError("context keys and values must be strings")
-                normalized_context.append((pair[0], pair[1]))
+                normalized_context.append((pair["key"], pair["value"]))
             tasks.append(AgentTask(
                 goal=item["goal"],
                 capability=item["capability"],

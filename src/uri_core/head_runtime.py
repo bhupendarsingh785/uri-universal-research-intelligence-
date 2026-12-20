@@ -72,7 +72,18 @@ def create_head_agent_runtime(
 
     factory = AgentFactory(registry, executor_builder or default_executor_builder)
     model_client = OpenAIResponsesClient(model=model, api_key_env=api_key_env)
-    planner = StructuredPlanner(model_client, max_tasks=max_tasks_per_run)
+
+    def planner_complete(system_prompt, user_prompt, schema):
+        catalogue = ", ".join(tools.names())
+        tool_guidance = (
+            "\\nTrusted registered tools: " + (catalogue or "(none)") +
+            "\\nWhen a task needs a tool, context must contain exactly the pairs "
+            "tool=<exact registered tool name> and arguments_json=<JSON object string>. "
+            "Never invent a tool name or bypass the tool registry."
+        )
+        return model_client(system_prompt + tool_guidance, user_prompt, schema)
+
+    planner = StructuredPlanner(planner_complete, max_tasks=max_tasks_per_run)
     creator = StructuredAgentCreator(model_client, factory, tools.names)
     health = HealthMonitor()
     health.register(

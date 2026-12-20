@@ -456,3 +456,9 @@ Added `docs/SCHOLARLY_SOURCE_DISCOVERY.md` and
 verify source claims, authorize reuse, or replace the independently configured
 acquisition policy. Live provider behavior and CI for the current branch remain
 unverified; no green CI claim is made.
+
+## Addendum — source policy registry
+
+Added a SQLite-backed source policy registry with explicit exact-host and action-scoped approvals, expiry, revocation, attribution obligations, a permission-basis record, and a separate provider-reported license claim. Missing, denied, expired, future-dated, or scope-mismatched decisions fail closed. Policy events are retained in an append-only history table. TextSourceFetcher can optionally enforce the registry before network activity; this integration is opt-in for backwards compatibility and must be made mandatory in production configuration. See docs/SOURCE_POLICY_REGISTRY.md and tests/test_source_policy.py.
+
+This registry does not infer legal rights, scrape terms, or prove permission. Multi-user signed approvals, dual control, egress firewalling, live security review, and full production wiring remain outstanding. CI verification is pending for the latest source-policy changes until the exact head run completes.

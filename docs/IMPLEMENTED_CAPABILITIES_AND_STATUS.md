@@ -609,3 +609,11 @@ Exact-head CI verification is pending for this addendum.
 - Added optional `postgres` dependency extra and dedicated GitHub Actions PostgreSQL service integration job.
 - Automatic claims/replays remain READ/RESEARCH only. Production database provisioning, TLS/secret management, failover/partition testing, external side-effect fencing and load/latency SLO acceptance remain environment-dependent.
 - Exact-head CI and PostgreSQL service integration are pending.
+
+
+## Addendum — native Gemini adapter (2026-12-20)
+
+- Added Gemini GenerateContent structured JSON adapter using fixed HTTPS endpoint, explicit environment credential, bounded request/response size and timeout.
+- HTTP 429/5xx and transport failures are retryable; safety/recitation blocks and malformed structured output are non-retryable, so the router does not route around safety controls.
+- ModelRouter can combine GeminiGenerateContentClient with OpenAIResponsesClient under explicit capability/data-class route policy and transient-only fallback.
+- Adapter tests use mocked HTTP responses. Live Gemini/OpenAI contract tests, cost/latency budgets, streaming/tool session routing, persistent circuit state and regional compliance acceptance remain open.

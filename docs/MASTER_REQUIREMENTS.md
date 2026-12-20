@@ -249,3 +249,13 @@ See `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md` for REQ-LANG-001..0
 - **REQ-DIST-004 — DAG-aware dispatch:** A task MUST NOT be claimed until all declared dependencies succeeded; terminal dependency failure MUST block descendants.
 - **REQ-DIST-005 — Replay safety:** Automatic retry/reclaim MUST be limited to idempotent read-only actions and classified transient failures until external side-effect reconciliation exists.
 - **REQ-DIST-006 — Multi-host integration:** PostgreSQL concurrency, lock contention, expiry, fencing, retry and restart behavior MUST be exercised against a real PostgreSQL service in CI.
+
+
+## 23. Multi-provider model execution (P0)
+
+- **REQ-MODEL-001 — Provider abstraction:** Planner and specialist-creator requests MUST use a provider-neutral structured completion interface.
+- **REQ-MODEL-002 — Explicit route policy:** Provider/model selection MUST honor capability, data-class allowlists, priority and operator configuration.
+- **REQ-MODEL-003 — Conservative failover:** Only classified transient provider failures may trigger fallback. Safety refusals, malformed outputs and business/schema errors MUST NOT be routed around.
+- **REQ-MODEL-004 — Circuit breaking:** Repeated transient failures MUST open a bounded circuit; successful calls reset route health.
+- **REQ-MODEL-005 — Secret handling:** Provider keys MUST come from explicit secret/environment injection, never source files, logs or model-generated config.
+- **REQ-MODEL-006 — Provider acceptance:** Each configured provider requires live contract tests, quota/error behavior, structured-output conformance and privacy/data-residency review before production use.

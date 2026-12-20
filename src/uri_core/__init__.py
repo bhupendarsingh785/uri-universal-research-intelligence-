@@ -35,6 +35,7 @@ from .semantic_verifier import SemanticAssessment, SemanticClaimVerifier
 from .repair import RepairResult, SelfRepairPipeline
 from .acceptance import AcceptanceCheck, AcceptanceReport, ProductionAcceptance
 from .postgres_queue import PostgresWorkerQueue
+from .gemini_adapter import GeminiGenerateContentClient
 
 __all__ = [
     "EvidenceRecord", "EvidenceStatus", "EvidenceRegistry",
@@ -64,5 +65,5 @@ __all__ = [
     "SemanticAssessment", "SemanticClaimVerifier",
     "RepairResult", "SelfRepairPipeline",
     "AcceptanceCheck", "AcceptanceReport", "ProductionAcceptance",
-    "PostgresWorkerQueue",
+    "PostgresWorkerQueue", "GeminiGenerateContentClient",
 ]

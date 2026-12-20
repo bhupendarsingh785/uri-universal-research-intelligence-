@@ -2,21 +2,23 @@
 
 ## Current providers
 
-URI now includes two explicit scholarly metadata discovery adapters:
+URI now includes three explicit scholarly metadata discovery adapters:
 
 - **Crossref Works API** — bibliographic query, DOI, title, authors, publisher, publication date, work type, and a license URL when the API returns one.
 - **arXiv Atom API** — title, abstract, authors, publication timestamp, arXiv identifier/URL, and subject categories.
+- **Europe PMC REST API** — title, DOI/PMID/PMCID, authors, journal, publication date, abstract, and provider-reported open-access/license metadata when present.
 
 Use the public API endpoints only; these adapters do not download article PDFs or datasets. They return candidate metadata in the provider-neutral `DiscoveredSource` record.
 
 ## Example
 
 ```python
-from uri_core import ArxivProvider, CrossrefProvider, SourceDiscovery
+from uri_core import ArxivProvider, CrossrefProvider, EuropePMCProvider, SourceDiscovery
 
 discovery = SourceDiscovery((
     CrossrefProvider(mailto="research-contact@example.org"),
     ArxivProvider(),
+    EuropePMCProvider(),
 ))
 results = discovery.search("quantum error correction", limit_per_provider=10)
 
@@ -43,7 +45,7 @@ Crossref in an operational deployment.
   pass the source URL through the independently configured acquisition policy.
 - Provider failures are isolated and exposed as a provider-specific error
   marker. Error response bodies and secrets are not returned.
-- Responses are capped at 2 MB and requests have configurable timeouts.
+- Responses are capped at 2 MB; query length, result limits, and request timeouts are bounded.
 - No automatic retry is performed; callers must respect each provider's
   published usage/rate policies.
 
@@ -51,8 +53,7 @@ Crossref in an operational deployment.
 
 This is not a general web search engine, domain crawler, source credibility
 ranker, robots.txt enforcement service, or automatic source-approval engine.
-Crossref and arXiv are the only implemented adapters in this slice. PubMed,
-Europe PMC, OpenAlex, NASA, NIST, CERN/HEPData, Materials Project, and other
+Crossref, arXiv, and Europe PMC are the implemented adapters in this slice. PubMed E-utilities, OpenAlex, NASA, NIST, CERN/HEPData, Materials Project, and other
 sources require separate reviewed connectors and tests. No full text, PDF,
 dataset, or model-training data is claimed to have been collected by this
 metadata discovery capability.

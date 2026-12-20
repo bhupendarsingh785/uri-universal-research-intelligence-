@@ -424,3 +424,17 @@ URI currently has a meaningful but early Python core: validated evidence records
 It does **not** yet have a complete autonomous research engine, full source connector ecosystem, evidence synthesis system, learning/memory platform, model/agent orchestration, code-generation sandbox, or user-facing creation product.
 
 The next concrete engineering milestone is to integrate the research-plan contract with the existing runner, verify the complete path through the acquisition policy, run the full supported Python CI matrix, and update this document with exact passing evidence. Until then, the research-plan slice remains implemented but not fully verified.
+
+
+## Addendum — research result persistence
+
+Added `research_attempts` as an append-only SQLite ledger. Each run outcome
+is retained with topic, URL, status, HTTP status, content type, bytes, detail,
+timestamp, and optional evidence ID. Successful text is persisted as a
+full-text evidence record; failed or blocked attempts remain visible without
+being counted as acquired evidence. The attempt and evidence insert are
+transactional. Repeated successful URLs retain each attempt while the evidence
+registry keeps its existing first-record-wins URL deduplication.
+
+New test module: `tests/test_research_persistence.py`. CI verification is
+pending; no test pass is claimed in this document until Actions completes.

@@ -272,6 +272,9 @@ class PersistentWorker:
             raise ValueError("idle_seconds must be between 0.01 and 60")
         self.handler=handler; self.lease_seconds=float(lease_seconds); self.idle_seconds=float(idle_seconds)
     def run_once(self) -> bool:
+        # Each polling cycle performs bounded recovery before taking new work.
+        self.queue.reap_expired()
+        self.queue.reconcile_dependencies()
         lease=self.queue.claim(self.worker_id,lease_seconds=self.lease_seconds)
         if lease is None: return False
         context=LeaseContext(self.queue,lease,self.lease_seconds)

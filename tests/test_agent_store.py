@@ -57,3 +57,16 @@ def test_agent_store_validates_event_pagination(tmp_path):
     store = SQLiteAgentStore(tmp_path / "agents.sqlite")
     with pytest.raises(ValueError):
         store.events(limit=0)
+
+
+def test_agent_store_supports_shared_in_memory_database():
+    store = SQLiteAgentStore(":memory:")
+    registry = AgentRegistry(store)
+    factory = AgentFactory(registry, lambda spec: lambda task: "ok")
+    head = HeadAgent(
+        registry=registry, factory=factory,
+        planner=lambda goal: [AgentTask(goal, "memory_test")],
+    )
+    record = head.create_specialist(AgentSpec("Memory Test", "Test memory", ("memory_test",)))
+    assert head.execute("check")[0].success
+    assert store.list_agents()[0]["agent_id"] == record.agent_id

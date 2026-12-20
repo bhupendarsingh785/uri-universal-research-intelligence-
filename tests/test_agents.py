@@ -151,3 +151,40 @@ def test_failed_dependency_prevents_dependent_agent_execution():
     assert calls == ["first"]
     assert results[0].success is False
     assert "dependency failed" in results[1].error
+
+
+def test_head_agent_maintenance_runs_only_when_health_is_degraded():
+    from uri_core.health import HealthMonitor
+    registry = AgentRegistry()
+    factory = AgentFactory(registry, lambda spec: lambda task: task.goal)
+    monitor = HealthMonitor()
+    monitor.register("database", lambda: True)
+    head = HeadAgent(
+        registry=registry, factory=factory,
+        planner=lambda goal: [AgentTask(goal, "maintenance")],
+    )
+    head.create_specialist(AgentSpec("Maintainer", "Inspect systems", ("maintenance",)))
+    report, results = head.maintain("Review system health", monitor)
+    assert report.status.value == "healthy"
+    assert results == ()
+
+    monitor.register("gateway", lambda: False)
+    report, results = head.maintain("Repair system health", monitor)
+    assert report.status.value == "degraded"
+    assert results[0].success
+    assert "Current subsystem health findings" in results[0].output
+
+
+def test_head_agent_does_not_bypass_approval_for_maintenance_changes():
+    from uri_core.health import HealthMonitor
+    registry = AgentRegistry()
+    factory = AgentFactory(registry, lambda spec: lambda task: "patch")
+    monitor = HealthMonitor()
+    monitor.register("core", lambda: False)
+    head = HeadAgent(
+        registry=registry, factory=factory,
+        planner=lambda goal: [AgentTask(goal, "maintenance", ActionClass.MODIFY_SYSTEM)],
+    )
+    head.create_specialist(AgentSpec("Maintainer", "Upgrade system", ("maintenance",)))
+    with pytest.raises(ApprovalRequired):
+        head.maintain("Upgrade failed component", monitor)

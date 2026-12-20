@@ -57,13 +57,13 @@ class StructuredAgentCreator:
             raise ValueError("tool catalogue contains an invalid tool name")
         system_prompt = (
             "Design one specialist agent for the stated task. Capabilities are "
-            "open-ended: invent precise domain capability names as needed. Choose "
+            "open-ended: invent precise domain capability names as needed. If a required capability is supplied, include that exact capability string. Choose "
             "only tools from the supplied trusted catalogue. Do not generate code, "
             "credentials, or executable handlers. Return only the required JSON object."
         )
         user_prompt = (
-            f"Goal: {goal.strip()}\nTrusted tool catalogue: "
-            + ", ".join(sorted(trusted_tools))
+            f"Goal: {goal.strip()}\\nRequired capability: {required_capability or 'none'}"
+            f"\\nTrusted tool catalogue: " + ", ".join(sorted(trusted_tools))
         )
         response = self.complete(system_prompt, user_prompt, AGENT_SPEC_SCHEMA)
         if not isinstance(response, Mapping) or set(response) != set(AGENT_SPEC_SCHEMA["required"]):
@@ -77,6 +77,8 @@ class StructuredAgentCreator:
             raise ValueError("agent purpose must be a string of at most 2000 characters")
         if any(tool not in trusted_tools for tool in requested_tools):
             raise PermissionError("agent design requested a tool outside the trusted catalogue")
+        if required_capability is not None and required_capability.strip() not in response["capabilities"]:
+            raise ValueError("agent design omitted the required task capability")
         spec = AgentSpec(
             name=response["name"],
             purpose=response["purpose"],

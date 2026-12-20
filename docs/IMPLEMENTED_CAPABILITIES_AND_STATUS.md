@@ -438,3 +438,19 @@ registry keeps its existing first-record-wins URL deduplication.
 
 New test module: `tests/test_research_persistence.py`. CI verification is
 pending; no test pass is claimed in this document until Actions completes.
+
+
+## Addendum — scholarly metadata discovery
+
+Added provider-neutral scholarly discovery contracts and two API adapters:
+Crossref Works and arXiv Atom. They return candidate metadata (DOI/arXiv
+identifier, title, author, publisher/date where available, abstract for arXiv,
+and license URL only when supplied by Crossref). Responses are bounded to 2 MB
+and provider requests use configurable timeouts. Provider failures are isolated
+and represented by provider-specific error markers.
+
+Added `docs/SCHOLARLY_SOURCE_DISCOVERY.md` and
+`tests/test_discovery.py`. These adapters do not download PDFs or datasets,
+verify source claims, authorize reuse, or replace the independently configured
+acquisition policy. Live provider behavior and CI for the current branch remain
+unverified; no green CI claim is made.

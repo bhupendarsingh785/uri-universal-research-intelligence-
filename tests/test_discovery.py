@@ -210,6 +210,8 @@ def test_discovery_bounds_query_length():
 
 def test_discovery_isolates_malformed_json_and_http_errors():
     class BadJson:
+        name = "badjson"
+
         def search(self, query, limit=10):
             raise ValueError("malformed payload")
 

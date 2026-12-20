@@ -6,14 +6,14 @@ URI now includes three explicit scholarly metadata discovery adapters:
 
 - **Crossref Works API** — bibliographic query, DOI, title, authors, publisher, publication date, work type, and a license URL when the API returns one.
 - **arXiv Atom API** — title, abstract, authors, publication timestamp, arXiv identifier/URL, and subject categories.
-- **Europe PMC REST API** — title, DOI/PMID/PMCID, authors, journal, publication date, abstract, and provider-reported open-access/license metadata when present.
+- **Europe PMC REST API** — title, DOI/PMID/PMCID, authors, journal, publication date, abstract, and provider-reported open-access/license metadata when present.\n- **PubMed E-utilities** — sequential ESearch + ESummary citation metadata, PMID, DOI where supplied, authors, journal and publication date; no abstract/full-text retrieval in this adapter.\n- **OpenAlex Works API** — bounded metadata search with optional API key and rate-limit header capture.
 
 Use the public API endpoints only; these adapters do not download article PDFs or datasets. They return candidate metadata in the provider-neutral `DiscoveredSource` record.
 
 ## Example
 
 ```python
-from uri_core import ArxivProvider, CrossrefProvider, EuropePMCProvider, SourceDiscovery
+from uri_core import ArxivProvider, CrossrefProvider, EuropePMCProvider, OpenAlexProvider, PubMedProvider, SourceDiscovery
 
 discovery = SourceDiscovery((
     CrossrefProvider(mailto="research-contact@example.org"),
@@ -53,7 +53,7 @@ Crossref in an operational deployment.
 
 This is not a general web search engine, domain crawler, source credibility
 ranker, robots.txt enforcement service, or automatic source-approval engine.
-Crossref, arXiv, and Europe PMC are the implemented adapters in this slice. PubMed E-utilities, OpenAlex, NASA, NIST, CERN/HEPData, Materials Project, and other
+Crossref, arXiv, Europe PMC, OpenAlex and PubMed E-utilities are implemented metadata adapters in this slice. NASA, NIST, CERN/HEPData, Materials Project, and other
 sources require separate reviewed connectors and tests. No full text, PDF,
 dataset, or model-training data is claimed to have been collected by this
 metadata discovery capability.

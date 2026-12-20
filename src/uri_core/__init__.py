@@ -12,6 +12,7 @@ from .discovery import (
     OpenAlexProvider, PubMedProvider, SourceDiscovery,
 )
 from .source_policy import SourceAction, ReviewDecision, SourcePolicyRecord, SourcePolicyRegistry
+from .rate_limit import SQLiteRateLimiter
 
 __all__ = [
     "EvidenceRecord",
@@ -39,4 +40,5 @@ __all__ = [
     "ReviewDecision",
     "SourcePolicyRecord",
     "SourcePolicyRegistry",
+    "SQLiteRateLimiter",
 ]

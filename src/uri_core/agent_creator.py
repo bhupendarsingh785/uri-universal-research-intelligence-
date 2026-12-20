@@ -12,12 +12,12 @@ AGENT_SPEC_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
     "required": ["name", "purpose", "capabilities", "version", "tools", "max_concurrent_tasks"],
     "properties": {
-        "name": {"type": "string", "minLength": 1, "maxLength": 120},
-        "purpose": {"type": "string", "minLength": 1, "maxLength": 2000},
-        "capabilities": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "name": {"type": "string"},
+        "purpose": {"type": "string"},
+        "capabilities": {"type": "array", "items": {"type": "string"}},
         "version": {"type": "string", "minLength": 1},
-        "tools": {"type": "array", "items": {"type": "string", "minLength": 1}},
-        "max_concurrent_tasks": {"type": "integer", "minimum": 1},
+        "tools": {"type": "array", "items": {"type": "string"}},
+        "max_concurrent_tasks": {"type": "integer"},
     },
 }
 
@@ -67,6 +67,10 @@ class StructuredAgentCreator:
         if not isinstance(response["capabilities"], list) or not isinstance(response["tools"], list):
             raise ValueError("capabilities and tools must be arrays")
         requested_tools = tuple(response["tools"])
+        if not isinstance(response["name"], str) or len(response["name"]) > 120:
+            raise ValueError("agent name must be a string of at most 120 characters")
+        if not isinstance(response["purpose"], str) or len(response["purpose"]) > 2000:
+            raise ValueError("agent purpose must be a string of at most 2000 characters")
         if any(tool not in trusted_tools for tool in requested_tools):
             raise PermissionError("agent design requested a tool outside the trusted catalogue")
         spec = AgentSpec(

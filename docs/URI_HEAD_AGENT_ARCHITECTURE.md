@@ -42,6 +42,7 @@ There is no fixed domain allow-list. A specialist can declare a new capability s
 - Thread-safe in-memory `AgentRegistry`.
 - Extensible `AgentFactory` with injected executor builder.
 - `HeadAgent` planner/delegation/verification flow with dependency-aware task ordering, missing-dependency/cycle rejection, and failed-dependency propagation.
+- `StructuredPlanner` adapter contract that accepts provider-generated structured plans, validates every field locally, supports open-ended capability names, and rejects malformed/cyclic/oversized plans.
 - Generic capability strings (no closed domain list).
 - Approval gate for system mutation, destructive and external side-effect actions.
 - Task outcome and audit records; failed agents transition to FAILED.
@@ -51,7 +52,7 @@ The planner and executor are injected interfaces. This slice does **not** includ
 ## Required next stages
 
 - Extend the current SQLite schema migration lifecycle with backups, restore drills, and multi-process concurrency tests.
-- Add model-router adapter with structured outputs, budgets, timeouts, cancellation and fallback.
+- Add concrete provider adapters/model routing, structured outputs, budgets, timeouts, cancellation and fallback. The provider-independent `StructuredPlanner` contract exists; no live model provider or credentials are bundled.
 - Add bounded parallel scheduling, cancellation, durable run checkpoints, retries and idempotency; the initial dependency-aware sequential DAG execution is now implemented.
 - Add scoped, expiring credentials and universal source-policy/network gateway integration for tool handlers.
 - Add sandboxed code generation, static analysis, tests, fuzzing and reproducible builds.
@@ -84,3 +85,6 @@ Research references:
 - OWASP AI Agent Security Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html
 - OWASP LLM03:2026 Excessive Agency: https://genai.owasp.org/llm2026/llm032026-excessive-agency/
 - NIST Design Tenets for Agent Identity Management Systems: https://www.nist.gov/blogs/cybersecurity-insights/design-tenets-agent-identity-management-systems
+
+
+The structured planner validates model output locally even if a provider claims schema-constrained generation. The planner adapter is not itself a language model and does not make URI intelligent without a configured model client.

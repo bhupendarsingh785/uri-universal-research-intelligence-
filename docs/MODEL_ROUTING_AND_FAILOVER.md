@@ -11,3 +11,7 @@ Failover is intentionally conservative:
 
 ## Limitations
 The router handles stateless structured inference requests only. It does not resume provider-specific conversations, tool sessions, streaming responses or side effects. Circuit state is in-memory and not shared between processes. It does not yet implement token/cost budgets, latency-aware routing, provider-specific adapters other than the existing OpenAI adapter, live provider contract tests, or regional/data-residency certification. Route policy labels are operator configuration, not a legal/compliance certification.
+
+## Runtime integration
+
+The Head Agent composition root accepts an explicitly configured callable through `model_complete`. A `ModelRouter` can be injected there so planner and specialist-creator requests share the same route policy. The default remains the existing OpenAI adapter; no provider is silently selected and no credentials are inferred.

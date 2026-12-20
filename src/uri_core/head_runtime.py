@@ -23,7 +23,7 @@ class HeadAgentRuntime:
     creator: StructuredAgentCreator
     health: HealthMonitor
     store: SQLiteAgentStore
-    model_client: OpenAIResponsesClient
+    model_client: Callable
 
 
 def create_head_agent_runtime(
@@ -34,6 +34,7 @@ def create_head_agent_runtime(
     approval_callback: Callable[[AgentTask], bool] | None = None,
     verifier: Callable[[AgentTask, object], bool] | None = None,
     api_key_env: str = "OPENAI_API_KEY",
+    model_complete: Callable | None = None,
     max_tasks_per_run: int = 64,
 ) -> HeadAgentRuntime:
     """Wire durable registry, model planner/creator, scoped tools and health.
@@ -45,6 +46,8 @@ def create_head_agent_runtime(
         raise ValueError("database must be a non-empty path")
     if executor_builder is not None and not callable(executor_builder):
         raise TypeError("executor_builder must be callable or None")
+    if model_complete is not None and not callable(model_complete):
+        raise TypeError("model_complete must be callable or None")
     store = SQLiteAgentStore(database)
     registry = AgentRegistry(store)
     tools = ToolRegistry(registry, approval_callback=approval_callback)
@@ -71,7 +74,7 @@ def create_head_agent_runtime(
         return execute
 
     factory = AgentFactory(registry, executor_builder or default_executor_builder)
-    model_client = OpenAIResponsesClient(model=model, api_key_env=api_key_env)
+    model_client = model_complete or OpenAIResponsesClient(model=model, api_key_env=api_key_env)
 
     def planner_complete(system_prompt, user_prompt, schema):
         catalogue = ", ".join(tools.names())

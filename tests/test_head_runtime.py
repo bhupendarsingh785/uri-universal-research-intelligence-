@@ -22,3 +22,15 @@ def test_head_agent_runtime_composes_durable_components_without_network(tmp_path
     assert runtime.head.registry is runtime.registry
     assert runtime.head.factory is runtime.factory
     assert runtime.health.run().status.value == "healthy"
+
+def test_head_runtime_accepts_provider_neutral_model_router(tmp_path):
+    from uri_core.model_router import ModelRoute, ModelRouter
+    router = ModelRouter((ModelRoute("test-route", lambda *args: {"tasks": []}),))
+    runtime = create_head_agent_runtime(
+        database=str(tmp_path / "router.sqlite"),
+        model="unused-when-router-injected",
+        executor_builder=lambda spec: lambda task: task.goal,
+        model_complete=router,
+    )
+    assert runtime.model_client is router
+    assert runtime.head.planner("test") == ()

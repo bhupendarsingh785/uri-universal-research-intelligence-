@@ -110,6 +110,57 @@ class SQLiteEvidenceStore:
             db.execute(
                 "INSERT OR IGNORE INTO schema_migrations(version) VALUES (1)"
             )
+            if current < 2:
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS evidence_versions (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        evidence_record_id INTEGER NOT NULL REFERENCES evidence_records(id),
+                        version INTEGER NOT NULL CHECK(version >= 1),
+                        content_hash TEXT NOT NULL,
+                        source_url TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        publisher TEXT,
+                        author TEXT,
+                        published_at TEXT,
+                        retrieved_at TEXT NOT NULL,
+                        license_name TEXT,
+                        status TEXT NOT NULL CHECK (
+                            status IN ('metadata_only', 'full_text', 'structured_data')
+                        ),
+                        content TEXT,
+                        metadata_json TEXT NOT NULL,
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE(evidence_record_id, version),
+                        UNIQUE(evidence_record_id, content_hash)
+                    )
+                """)
+                db.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_evidence_versions_record
+                    ON evidence_versions(evidence_record_id, version)
+                """)
+                legacy_rows = db.execute("SELECT * FROM evidence_records ORDER BY id").fetchall()
+                for row in legacy_rows:
+                    payload = {
+                        "source_url": row["source_url"], "title": row["title"],
+                        "publisher": row["publisher"], "author": row["author"],
+                        "published_at": row["published_at"], "license_name": row["license_name"],
+                        "status": row["status"], "content": row["content"],
+                        "metadata_json": row["metadata_json"],
+                    }
+                    digest = hashlib.sha256(json.dumps(
+                        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+                    ).encode("utf-8")).hexdigest()
+                    db.execute("""
+                        INSERT OR IGNORE INTO evidence_versions(
+                            evidence_record_id,version,content_hash,source_url,title,publisher,
+                            author,published_at,retrieved_at,license_name,status,content,metadata_json
+                        ) VALUES(?,1,?,?,?,?,?,?,?,?,?,?,?)
+                    """, (
+                        row["id"], digest, row["source_url"], row["title"], row["publisher"],
+                        row["author"], row["published_at"], row["retrieved_at"], row["license_name"],
+                        row["status"], row["content"], row["metadata_json"],
+                    ))
+                db.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (2)")
 
     def _insert_evidence(self, db: sqlite3.Connection, record: EvidenceRecord) -> tuple[int, bool]:
         metadata = json.dumps(json_compatible(record.metadata), sort_keys=True, separators=(",", ":"), allow_nan=False)

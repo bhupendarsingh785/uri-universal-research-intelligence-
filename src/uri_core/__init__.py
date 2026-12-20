@@ -19,6 +19,7 @@ from .discovery_gateway import DiscoveryGateway, create_policy_enforced_discover
 from .agents import (ActionClass, AgentFactory, AgentRecord, AgentRegistry, AgentResult, AgentSpec, AgentState, AgentTask, ApprovalRequired, Capability, HeadAgent)
 from .agent_store import SQLiteAgentStore
 from .agent_tools import ToolDefinition, ToolRegistry
+from .model_planner import StructuredPlanner, TASK_PLAN_SCHEMA
 
 __all__ = [
     "EvidenceRecord",
@@ -70,4 +71,6 @@ __all__ = [
     "SQLiteAgentStore",
     "ToolDefinition",
     "ToolRegistry",
+    "StructuredPlanner",
+    "TASK_PLAN_SCHEMA",
 ]

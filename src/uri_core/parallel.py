@@ -129,12 +129,12 @@ class ParallelHeadAgent:
                 if store is not None and task_run_id:
                     store.transition_task_run(task_run_id, state=state, expected_state=expected, **kwargs)
 
-            if task.action_class in head._APPROVAL_CLASSES:
-                if head.approval_callback is None or not head.approval_callback(task):
-                    persist("blocked", "pending", error="explicit approval was not granted")
-                    return AgentResult("", task.goal, False, error="explicit approval was not granted",
-                                       task_run_id=task_run_id, run_id=run_id)
             try:
+                if task.action_class in head._APPROVAL_CLASSES:
+                    if head.approval_callback is None or not head.approval_callback(task):
+                        persist("blocked", "pending", error="explicit approval was not granted")
+                        return AgentResult("", task.goal, False, error="explicit approval was not granted",
+                                           task_run_id=task_run_id, run_id=run_id)
                 record = self._reserve_agent(task.capability)
                 if record is None and head.agent_creator is not None:
                     try:

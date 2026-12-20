@@ -108,7 +108,19 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
                 raise _UnsafeDestination("DNS returned an invalid IP address") from exc
             # is_global excludes private, loopback, link-local, reserved, multicast,
             # unspecified and documentation/special-purpose ranges.
-            if not address.is_global or address.is_multicast:
+            nat64_prefixes = (
+                ipaddress.ip_network("64:ff9b::/96"),
+                ipaddress.ip_network("64:ff9b:1::/48"),
+            )
+            if (
+                not address.is_global
+                or address.is_multicast
+                or address.ipv4_mapped is not None
+                or (
+                    isinstance(address, ipaddress.IPv6Address)
+                    and any(address in prefix for prefix in nat64_prefixes)
+                )
+            ):
                 raise _UnsafeDestination("DNS resolved to a non-public or special-use address")
             unique[(family, socktype, proto, sockaddr)] = (
                 family, socktype, proto, sockaddr, str(address)
@@ -122,7 +134,11 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
                 sock.settimeout(self.timeout)
                 # Connect to the exact sockaddr returned and validated above. No second DNS lookup.
                 sock.connect(sockaddr)
-                self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+                try:
+                    self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+                except BaseException:
+                    sock.close()
+                    raise
                 return
             except OSError as exc:
                 last_error = exc
@@ -158,8 +174,13 @@ class TextSourceFetcher:
             port = parsed.port
         except (ValueError, UnicodeError):
             return False, "malformed URL"
-        if parsed.scheme.lower() != "https" or not host:
-            return False, "only absolute HTTPS URLs are accepted"
+        if (
+            parsed.scheme.lower() != "https"
+            or not host
+            or any(character.isspace() or ord(character) < 0x20 for character in url)
+            or "\\" in url
+        ):
+            return False, "only unambiguous absolute HTTPS URLs are accepted"
         if parsed.username is not None or parsed.password is not None:
             return False, "embedded URL credentials are forbidden"
         if port not in (None, 443):
@@ -176,6 +197,11 @@ class TextSourceFetcher:
         http_status = int(response.status)
         headers = response.headers
         content_type = headers.get_content_type().lower()
+        if 300 <= http_status < 400:
+            return AcquisitionResult(
+                url, AcquisitionStatus.BLOCKED, http_status, content_type,
+                detail="redirect refused; review and allow the destination explicitly",
+            )
         if http_status == 429:
             return AcquisitionResult(
                 url, AcquisitionStatus.RATE_LIMITED, http_status, content_type,

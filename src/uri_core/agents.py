@@ -179,6 +179,20 @@ class AgentRegistry:
             if self.store is not None:
                 self.store.update_state(agent_id, state.value)
 
+    def record_task(self, agent_id: str, *, success: bool, task_goal: str, error: str | None = None) -> None:
+        with self._lock:
+            record = self.get(agent_id)
+            if success:
+                record.completed_tasks += 1
+            else:
+                record.failed_tasks += 1
+            if self.store is not None:
+                self.store.record_task(agent_id, success=success, task_goal=task_goal, error=error)
+
+    def audit(self, event_type: str, agent_id: str, task_goal: str) -> None:
+        if self.store is not None:
+            self.store.append_event(event_type, agent_id=agent_id, task_goal=task_goal)
+
     def snapshot(self) -> tuple[tuple[str, str, str, int, int], ...]:
         with self._lock:
             return tuple(
@@ -205,6 +219,13 @@ class AgentFactory:
         if not callable(executor):
             raise TypeError("executor_builder must return a callable")
         return self.registry.register(spec, executor)
+
+    def restore(self, agent_id: str) -> AgentRecord:
+        record = self.registry.get(agent_id)
+        executor = self.executor_builder(record.spec)
+        if not callable(executor):
+            raise TypeError("executor_builder must return a callable")
+        return self.registry.bind_executor(agent_id, executor)
 
 
 class Planner(Protocol):
@@ -262,6 +283,7 @@ class HeadAgent:
     def create_specialist(self, spec: AgentSpec) -> AgentRecord:
         record = self.factory.create(spec)
         self.audit_log.append(("agent_created", record.agent_id, spec.name))
+        self.registry.audit("agent_created", record.agent_id, spec.name)
         return record
 
     def execute(self, goal: str) -> tuple[AgentResult, ...]:
@@ -286,16 +308,19 @@ class HeadAgent:
             record = candidates[0]
             self.registry.set_state(record.agent_id, AgentState.RUNNING)
             self.audit_log.append(("task_started", record.agent_id, task.goal))
+            self.registry.audit("task_started", record.agent_id, task.goal)
             try:
+                if record.executor is None:
+                    raise RuntimeError("agent executor is not bound; restore the agent first")
                 output = record.executor(task)
                 if self.verifier is not None and not self.verifier(task, output):
                     raise ValueError("task output failed verification")
-                record.completed_tasks += 1
+                self.registry.record_task(record.agent_id, success=True, task_goal=task.goal)
                 results.append(AgentResult(record.agent_id, task.goal, True, output=output))
                 self.audit_log.append(("task_verified", record.agent_id, task.goal))
                 self.registry.set_state(record.agent_id, AgentState.READY)
             except Exception as exc:
-                record.failed_tasks += 1
+                self.registry.record_task(record.agent_id, success=False, task_goal=task.goal, error=str(exc))
                 self.registry.set_state(record.agent_id, AgentState.FAILED)
                 results.append(AgentResult(record.agent_id, task.goal, False, error=str(exc)))
                 self.audit_log.append(("task_failed", record.agent_id, task.goal))

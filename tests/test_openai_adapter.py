@@ -63,7 +63,7 @@ def test_openai_adapter_requires_key_and_model(monkeypatch):
 
 def test_openai_adapter_rejects_refusal_incomplete_and_oversized_response(monkeypatch):
     monkeypatch.setenv("URI_TEST_API_KEY", "secret")
-    client = OpenAIResponsesClient(model="model", api_key_env="URI_TEST_API_KEY", max_response_bytes=100)
+    client = OpenAIResponsesClient(model="model", api_key_env="URI_TEST_API_KEY", max_response_bytes=300)
     monkeypatch.setattr("uri_core.openai_adapter.urlopen", lambda *a, **k: _response({
         "status": "completed", "output": [{"type": "message", "content": [
             {"type": "refusal", "refusal": "not allowed"}

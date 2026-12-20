@@ -287,10 +287,15 @@ class ScientificIngestor:
             for info in infos:
                 name = info.filename
                 path = PurePosixPath(name)
+                # PurePosixPath normalizes repeated separators and dot segments.
+                # Validate the original archive name as well, or "a//b" can
+                # silently become "a/b" before the security check sees it.
+                raw_path = name[:-1] if name.endswith("/") else name
+                raw_parts = raw_path.split("/")
                 mode = info.external_attr >> 16
                 if (not name or name.startswith("/") or "\\" in name
-                    or any(part in {"", ".", ".."} for part in path.parts)
-                    or (len(path.parts) and ":" in path.parts[0])
+                    or any(part in {"", ".", ".."} for part in raw_parts)
+                    or (len(raw_parts) and ":" in raw_parts[0])
                     or stat.S_ISLNK(mode)):
                     raise _Rejected("archive contains unsafe path or symbolic link")
                 if name in seen:

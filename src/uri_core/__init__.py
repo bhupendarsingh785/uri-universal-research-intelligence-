@@ -7,12 +7,15 @@ from .acquisition import AcquisitionResult, AcquisitionStatus, SourcePolicy, Tex
 from .research_plan import ResearchPlan, ResearchTopic
 from .research import MultiTopicResearchRunner, TopicSourceResult
 from .plan_runner import ResearchPlanRunner
+from .research_runtime import ResearchRuntime, create_research_runtime
+from .scientific_ingest import (DatasetManifest, IngestionLimits, IngestionResult, IngestionStatus, ScientificIngestor)
 from .discovery import (
     DiscoveredSource, CrossrefProvider, ArxivProvider, EuropePMCProvider,
     OpenAlexProvider, PubMedProvider, SourceDiscovery,
 )
 from .source_policy import SourceAction, ReviewDecision, SourcePolicyRecord, SourcePolicyRegistry
 from .rate_limit import SQLiteRateLimiter
+from .discovery_gateway import DiscoveryGateway, create_policy_enforced_discovery
 
 __all__ = [
     "EvidenceRecord",
@@ -29,6 +32,13 @@ __all__ = [
     "MultiTopicResearchRunner",
     "TopicSourceResult",
     "ResearchPlanRunner",
+    "ResearchRuntime",
+    "create_research_runtime",
+    "DatasetManifest",
+    "IngestionLimits",
+    "IngestionResult",
+    "IngestionStatus",
+    "ScientificIngestor",
     "DiscoveredSource",
     "CrossrefProvider",
     "ArxivProvider",
@@ -41,4 +51,6 @@ __all__ = [
     "SourcePolicyRecord",
     "SourcePolicyRegistry",
     "SQLiteRateLimiter",
+    "DiscoveryGateway",
+    "create_policy_enforced_discovery",
 ]

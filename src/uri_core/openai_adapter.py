@@ -14,7 +14,11 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 class ModelProviderError(RuntimeError):
-    pass
+    """Provider failure with an explicit retryability signal for safe routing."""
+    def __init__(self, message: str, *, retryable: bool = False, provider_code: int | None = None):
+        super().__init__(message)
+        self.retryable = bool(retryable)
+        self.provider_code = provider_code
 
 
 class _NoRedirectHandler(HTTPRedirectHandler):
@@ -117,9 +121,15 @@ class OpenAIResponsesClient:
                 raw = response.read(self.max_response_bytes + 1)
         except HTTPError as exc:
             # Do not expose provider response bodies that might echo sensitive data.
-            raise ModelProviderError(f"model provider HTTP error: {exc.code}") from None
+            raise ModelProviderError(
+                f"model provider HTTP error: {exc.code}",
+                retryable=(exc.code == 429 or 500 <= exc.code <= 599),
+                provider_code=exc.code,
+            ) from None
         except (URLError, TimeoutError, OSError) as exc:
-            raise ModelProviderError(f"model provider transport failure: {type(exc).__name__}") from None
+            raise ModelProviderError(
+                f"model provider transport failure: {type(exc).__name__}", retryable=True
+            ) from None
         if len(raw) > self.max_response_bytes:
             raise ModelProviderError("model provider response exceeded configured byte limit")
         try:

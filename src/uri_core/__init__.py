@@ -30,6 +30,7 @@ from .language_dsl import LANGUAGE_GRAMMAR, LANGUAGE_NAME, LANGUAGE_VERSION, Lan
 from .parallel import ParallelHeadAgent
 from .run_status import TaskRunSummary, summarize_task_run
 from .worker_queue import LeaseLost, PersistentWorker, SQLiteWorkerQueue, WorkerLease
+from .model_router import ModelRoute, ModelRouter, ModelRoutingError
 
 __all__ = [
     "EvidenceRecord", "EvidenceStatus", "EvidenceRegistry",
@@ -55,4 +56,5 @@ __all__ = [
     "LanguageSyntaxError", "compile_research_plan", "execute_research_plan_dsl",
     "tokenize", "ParallelHeadAgent", "TaskRunSummary", "summarize_task_run",
     "LeaseLost", "PersistentWorker", "SQLiteWorkerQueue", "WorkerLease",
+    "ModelRoute", "ModelRouter", "ModelRoutingError",
 ]

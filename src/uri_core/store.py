@@ -187,6 +187,99 @@ class SQLiteEvidenceStore:
             raise RuntimeError("duplicate insert ignored but original record was not found")
         return int(existing["id"]), False
 
+    @staticmethod
+    def _version_payload(record: EvidenceRecord) -> dict[str, Any]:
+        return {
+            "source_url": record.source_url,
+            "title": record.title.strip(),
+            "publisher": record.publisher,
+            "author": record.author,
+            "published_at": record.utc_iso(record.published_at) if record.published_at else None,
+            "license_name": record.license_name,
+            "status": record.status.value,
+            "content": record.content,
+            "metadata_json": json.dumps(
+                json_compatible(record.metadata), sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ),
+        }
+
+    @classmethod
+    def _version_hash(cls, record: EvidenceRecord) -> str:
+        encoded = json.dumps(
+            cls._version_payload(record), sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
+    def _append_evidence_version(
+        self, db: sqlite3.Connection, record_id: int, record: EvidenceRecord
+    ) -> tuple[int, bool]:
+        digest = self._version_hash(record)
+        existing = db.execute(
+            "SELECT version FROM evidence_versions WHERE evidence_record_id=? AND content_hash=?",
+            (record_id, digest),
+        ).fetchone()
+        if existing is not None:
+            return int(existing["version"]), False
+        latest = db.execute(
+            "SELECT COALESCE(MAX(version), 0) AS version FROM evidence_versions WHERE evidence_record_id=?",
+            (record_id,),
+        ).fetchone()
+        version = int(latest["version"]) + 1
+        payload = self._version_payload(record)
+        db.execute("""
+            INSERT INTO evidence_versions(
+                evidence_record_id,version,content_hash,source_url,title,publisher,author,
+                published_at,retrieved_at,license_name,status,content,metadata_json
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+        """, (
+            record_id, version, digest, payload["source_url"], payload["title"],
+            payload["publisher"], payload["author"], payload["published_at"],
+            record.utc_iso(record.retrieved_at), payload["license_name"], payload["status"],
+            payload["content"], payload["metadata_json"],
+        ))
+        return version, True
+
+    def add_version(self, record: EvidenceRecord) -> dict[str, int | bool]:
+        """Append a new evidence revision without overwriting prior snapshots."""
+        if not isinstance(record, EvidenceRecord):
+            raise TypeError("record must be an EvidenceRecord")
+        with self._connect() as db:
+            record_id, inserted = self._insert_evidence(db, record)
+            version, version_inserted = self._append_evidence_version(db, record_id, record)
+        return {
+            "record_id": record_id,
+            "version": version,
+            "record_inserted": inserted,
+            "version_inserted": version_inserted,
+        }
+
+    def get_versions(self, record_id: int) -> list[dict[str, Any]]:
+        if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id < 1:
+            raise ValueError("record_id must be a positive integer")
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM evidence_versions WHERE evidence_record_id=? ORDER BY version",
+                (record_id,),
+            ).fetchall()
+        return [{
+            "version_id": row["id"],
+            "record_id": row["evidence_record_id"],
+            "version": row["version"],
+            "content_hash": row["content_hash"],
+            "source_url": row["source_url"],
+            "title": row["title"],
+            "publisher": row["publisher"],
+            "author": row["author"],
+            "published_at": row["published_at"],
+            "retrieved_at": row["retrieved_at"],
+            "license_name": row["license_name"],
+            "status": row["status"],
+            "content": row["content"],
+            "metadata": json.loads(row["metadata_json"]),
+        } for row in rows]
+
     def add(self, record: EvidenceRecord) -> tuple[int, bool]:
         """Return (record_id, inserted); duplicate URLs never overwrite earlier evidence."""
         with self._connect() as db:

@@ -306,13 +306,12 @@ class SQLiteAgentStore:
         now = datetime.now(timezone.utc).isoformat()
         sql = """SELECT m.* FROM agent_memory m
             WHERE m.namespace=?
-            AND ((? IS NULL AND m.owner_agent_id IS NULL) OR
-                 (? IS NOT NULL AND (m.owner_agent_id=? OR (
-                    m.owner_agent_id IS NULL AND NOT EXISTS (
-                        SELECT 1 FROM agent_memory own
-                        WHERE own.owner_agent_id=? AND own.namespace=m.namespace
-                        AND own.memory_key=m.memory_key
-                    )))))
+            AND (m.owner_agent_id=? OR
+                 (m.owner_agent_id IS NULL AND (? IS NULL OR NOT EXISTS (
+                    SELECT 1 FROM agent_memory own
+                    WHERE own.owner_agent_id=? AND own.namespace=m.namespace
+                    AND own.memory_key=m.memory_key
+                 ))) )
             AND m.memory_id=(SELECT MAX(v.memory_id) FROM agent_memory v
                 WHERE v.namespace=m.namespace AND v.memory_key=m.memory_key
                 AND v.owner_agent_id IS m.owner_agent_id)
@@ -322,7 +321,7 @@ class SQLiteAgentStore:
             AND (? IS NULL OR m.memory_key=?)
             ORDER BY m.memory_id DESC LIMIT ?"""
         params = (namespace.strip(), owner_agent_id, owner_agent_id, owner_agent_id,
-                  owner_agent_id, now, int(include_untrusted),
+                  now, int(include_untrusted),
                   key.strip() if key is not None else None,
                   key.strip() if key is not None else None, limit)
         with self._connect() as db:

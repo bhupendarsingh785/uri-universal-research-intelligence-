@@ -95,3 +95,22 @@ def test_csv_duplicate_headers_rejected():
 def test_pdf_signature_checked_before_optional_dependency():
     result = ScientificIngestor().ingest(b"not pdf", "x.pdf")
     assert result.status is IngestionStatus.REJECTED
+
+def test_json_rejects_duplicate_object_keys():
+    assert ScientificIngestor().ingest(b'{"x":1,"x":2}', "x.json").status is IngestionStatus.REJECTED
+
+
+def test_zip_rejects_empty_path_components():
+    raw = _zip([("folder//table.csv", b"a,b\\n1,2\\n")])
+    assert ScientificIngestor().ingest(raw, "bundle.zip").status is IngestionStatus.REJECTED
+
+
+def test_zip_rejects_nested_archive():
+    nested = _zip([("nested.zip", b"PK\\x03\\x04")])
+    assert ScientificIngestor().ingest(nested, "bundle.zip").status is IngestionStatus.REJECTED
+
+
+def test_zip_entry_count_limit():
+    raw = _zip([(f"{i}.csv", b"a\\nb\\n") for i in range(3)])
+    ingestor = ScientificIngestor(IngestionLimits(max_archive_entries=2))
+    assert ingestor.ingest(raw, "bundle.zip").status is IngestionStatus.TOO_LARGE

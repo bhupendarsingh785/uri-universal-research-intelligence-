@@ -79,7 +79,7 @@ def test_dsl_enforces_worker_topic_source_and_token_limits():
 
 
 def test_dsl_never_evaluates_code_or_executes_network():
-    malicious = 'plan "__import__(\"os\").system(\"id\")" { workers 1; topic "t" { ask "q"; source "https://example.org"; } }'
+    malicious = 'plan "__import__(\\"os\\").system(\\"id\\")" { workers 1; topic "t" { ask "q"; source "https://example.org"; } }'
     plan = compile_research_plan(malicious)
     assert "__import__" in plan.goal
 

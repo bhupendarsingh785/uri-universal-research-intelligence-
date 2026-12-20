@@ -10,11 +10,20 @@ import os
 from collections.abc import Mapping
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 class ModelProviderError(RuntimeError):
     pass
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _open_no_redirect(request: Request, timeout: float):
+    return build_opener(_NoRedirectHandler()).open(request, timeout=timeout)
 
 
 def _reject_duplicate_keys(pairs):
@@ -102,7 +111,7 @@ class OpenAIResponsesClient:
             method="POST",
         )
         try:
-            with urlopen(request, timeout=self.timeout_seconds) as response:
+            with _open_no_redirect(request, timeout=self.timeout_seconds) as response:
                 raw = response.read(self.max_response_bytes + 1)
         except HTTPError as exc:
             # Do not expose provider response bodies that might echo sensitive data.

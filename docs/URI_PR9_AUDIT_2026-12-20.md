@@ -84,3 +84,14 @@ The initial audit identified the missing durable task ledger and HeadAgent integ
 **Exact-head verification:** GitHub Actions run 50603228362 on commit `09aa0abcd79d6bc57d54b580c0dfba5340beac6a` passed 306/306 tests on Python 3.11, 3.12 and 3.13. The run includes task-store migration, HeadAgent lifecycle and cooperative cancellation tests.
 
 **Still open in the task-engine phase:** persistent run-level summaries, restartable DAG scheduler, parallel workers, worker leases/heartbeats/fencing, durable executor input/output checkpoints, and automatic retry policy. Store primitives and HeadAgent wiring are not a claim of full distributed orchestration.
+
+
+## 7. Follow-on: explicit restart recovery and task-context durability
+
+- Agent schema v4 adds `context_json`; validated executor context is now durable and participates in idempotency equality.
+- `HeadAgent.resume_task(task_run_id)` explicitly resumes safe interrupted/failed/blocked tasks after checking dependency success, restores the original context and runs the task with cancellation and verification.
+- Unsafe system-modifying, external-side-effect and destructive actions remain blocked from automatic replay.
+- `tests/test_head_agent_resume.py` covers a process restart, executor rebinding, context restoration and successful attempt-2 completion.
+- Exact-head GitHub Actions run 50603420589 passed 308/308 tests on Python 3.11, 3.12 and 3.13.
+
+The task engine is still not a distributed scheduler: parallel DAG execution, worker leases/fencing, run-level summaries, background recovery and automatic retry orchestration remain open.

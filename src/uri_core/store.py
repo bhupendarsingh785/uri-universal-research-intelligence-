@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
@@ -57,9 +58,9 @@ class SQLiteEvidenceStore:
             current = db.execute(
                 "SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations"
             ).fetchone()["version"]
-            if current > 1:
+            if current > 2:
                 raise RuntimeError(
-                    f"database schema version {current} is newer than this URI core supports (1)"
+                    f"database schema version {current} is newer than this URI core supports (2)"
                 )
             db.execute("""
                 CREATE TABLE IF NOT EXISTS evidence_records (

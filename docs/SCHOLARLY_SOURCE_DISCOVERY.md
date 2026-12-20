@@ -68,3 +68,8 @@ in a controlled integration environment.
 ## OpenAlex adapter
 
 `OpenAlexProvider` adds bounded Works metadata discovery. It supports optional contact email (`mailto`) for the polite pool and an optional API key sent as a Bearer token (never embedded in source code by the adapter). It maps OpenAlex work IDs, DOI, title, authors, publication year, venue, open-access flags, and the provider-reported license label. Rate-limit and `Retry-After` response headers are retained as metadata when supplied. These headers are observations, not a shared scheduler: a production connector manager must coordinate budgets across workers, honor 429/Retry-After, bound pagination, and avoid key rotation to evade quotas. This adapter does not retrieve full text or authorize reuse; the source policy registry remains a separate gate.
+
+
+## PubMed E-utilities adapter
+
+`PubMedProvider` uses sequential ESearch + ESummary requests for citation metadata. It maps PMID, DOI when available, title, authors, journal and publication date. The adapter includes configurable contact email and tool identifier plus optional API key. It does not fetch abstracts, full text, PDFs or bulk XML. Cross-process rate scheduling, 429-aware retry scheduling, live provider checks and full-text/PMC policy-specific acquisition are not implemented by this adapter. NCBI's current guidance and usage expectations must be rechecked before production: https://www.ncbi.nlm.nih.gov/home/about/policies/ and https://www.ncbi.nlm.nih.gov/books/NBK25501/.

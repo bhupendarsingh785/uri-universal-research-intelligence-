@@ -6,7 +6,7 @@ URI denies acquisition by default. Discovery metadata, a provider-reported licen
 
 An operator-reviewed policy record must identify the provider, exact normalized host, terms URL, review timestamp, expiry, reviewer, decision, narrowly scoped permitted actions, permission basis, attribution obligation, and the provider's license claim (stored separately from the reviewed permission).
 
-Actions are deliberately distinct: `metadata`, `full_text`, and `dataset`. Approval for one action does not authorize another. Policies expire and can be revoked. The event history is append-only; current state is a projection used for evaluation. Evaluation is exact-host and HTTPS-only, and fails closed when there is no active, approved, unexpired policy for the requested action.
+Actions are deliberately distinct: `metadata`, `full_text`, and `dataset`. Approval for one action does not authorize another. Policies expire and can be revoked. A new review for the same exact host supersedes the previous active decision, including an earlier approval when the new decision is denied. The event history is append-only and protected against SQL UPDATE/DELETE by database triggers; current state is a projection used for evaluation. Evaluation is exact-host and HTTPS-only, and fails closed when there is no active, approved, unexpired policy for the requested action.
 
 ## Important limits
 

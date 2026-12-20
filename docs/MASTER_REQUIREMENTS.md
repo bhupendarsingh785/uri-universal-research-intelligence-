@@ -140,13 +140,15 @@ Assign stable IDs to requirements. For each ID record: design section, implement
 - **REQ-HEAD-007 — Model/provider independence:** The Head Agent MUST use replaceable reasoning/model adapters and structured contracts; no single model provider may be the only control-plane dependency.
 - **REQ-HEAD-008 — Measurable intelligence:** Evaluate planning quality, task completion, evidence/citation correctness, tool reliability, cost, latency, recovery success, and regression rate. Do not claim perfect or human-level intelligence without reproducible measurements.
 - **REQ-HEAD-009 — User authority and system integrity:** Preserve user goals and broad research/creation freedom. Require explicit approval for irreversible/destructive actions, protected production mutation, secret/credential changes, external side effects, releases and deployments. Maintain audit logs, least-privilege tool scopes, resource controls, backups and rollback.
+- **REQ-HEAD-011 — Scoped tool execution:** Every specialist tool call MUST pass through an exact-name registered tool contract, per-agent allow-list, input/output validation, auditable invocation, and action-class approval policy. Tool handlers MUST NOT be dynamically created from untrusted model output.
+- **REQ-HEAD-012 — Agent identity and delegated authority:** Each agent MUST have a distinct identity; sub-agent authority MUST be no broader than the delegating agent's authority. Credentials MUST be short-lived, revocable, and scoped to the task/tool where supported.
 - **REQ-HEAD-010 — Honest autonomy status:** Distinguish implemented orchestration from an LLM planner, background autonomy, persistent memory, sandboxed code execution, and autonomous production maintenance. Each capability needs its own implementation and acceptance evidence.
 
 ### Head Agent acceptance gates
 
 1. User can issue a broad goal and receive a versioned task graph with owners, dependencies, budgets, risks and measurable acceptance criteria.
 2. Head Agent can create and register a new specialist with a previously unseen capability string, then route a matching task to it.
-3. Specialist execution has typed inputs/outputs, timeouts, cancellation, audit events, error states and independent verification.
+3. Specialist execution has typed inputs/outputs, timeouts, cancellation, audit events, error states and independent verification. Tool invocation is exact-name, per-agent allow-listed and validated.
 4. The Head Agent can inspect health and task outcomes and prepare a reproducible repair proposal; failed agents/candidates are quarantined and can be diagnosed or rolled back.
 5. No arbitrary domain allow-list blocks research, learning or artifact creation; only specific risky actions are approval-gated.
 6. System mutation cannot bypass backups/checkpoints, isolated tests, regression checks, audit and rollback policy.

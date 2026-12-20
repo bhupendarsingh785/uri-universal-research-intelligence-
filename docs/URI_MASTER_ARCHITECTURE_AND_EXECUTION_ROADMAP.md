@@ -372,3 +372,8 @@ OpenAlex is a candidate future connector, not yet implemented. Its current API d
 ### Phase 3 connector update — OpenAlex
 
 OpenAlex Works metadata discovery has now been implemented as `OpenAlexProvider` alongside Crossref, arXiv, and Europe PMC. It captures provider identifiers, DOI, authors, publication year, venue, open-access flags, provider license claim, and selected rate-limit headers. Optional credentials use a Bearer header; contact email is supported for polite-pool identification. A coordinated rate-budget scheduler, bounded cursor pagination, 429/Retry-After scheduling, live smoke tests, and production connector health monitoring remain open Phase 3 work. OpenAlex documentation: https://help.openalex.org/api/authentication/.
+
+
+### PubMed connector implementation update
+
+`PubMedProvider` now exists in `src/uri_core/discovery.py` and is exported from the package. The adapter performs sequential ESearch then ESummary metadata requests, maps PMID/title/authors/journal/date/DOI, includes required `tool` and `email` identifiers, and optionally accepts an API key. It intentionally does not retrieve abstracts/full text or bulk XML. A cross-process shared scheduler, retry/429 coordination, live integration verification, and exact-head CI verification remain Phase 3 exit gates. NCBI usage guidance: https://www.ncbi.nlm.nih.gov/home/about/policies/ and https://www.ncbi.nlm.nih.gov/books/NBK25501/.

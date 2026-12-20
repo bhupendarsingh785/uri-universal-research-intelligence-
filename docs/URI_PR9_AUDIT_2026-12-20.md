@@ -81,4 +81,6 @@ The initial audit identified the missing durable task ledger and HeadAgent integ
 - HeadAgent now persists tasks before execution, updates lifecycle state, marks failed dependencies blocked, records approval denials, and returns task/run IDs in AgentResult.
 - Regression tests added in `tests/test_task_run_store.py` and `tests/test_head_agent_durable_tasks.py`.
 
-**Still open in the task-engine phase:** cooperative cancellation token propagation, persistent run-level summaries, restartable DAG scheduler, parallel workers, worker leases/heartbeats/fencing, durable executor input/output checkpoints, automatic retry policy, and exact-head CI verification. Store primitives and HeadAgent wiring are not a claim of full distributed orchestration.
+**Exact-head verification:** GitHub Actions run 50603092247 on commit `3774e851cc09b1634cad8357500b9dc46449e19d` passed 305/305 tests on Python 3.11, 3.12 and 3.13. The run includes the task-store migration and HeadAgent lifecycle tests.
+
+**Still open in the task-engine phase:** cooperative cancellation token propagation, persistent run-level summaries, restartable DAG scheduler, parallel workers, worker leases/heartbeats/fencing, durable executor input/output checkpoints, and automatic retry policy. Store primitives and HeadAgent wiring are not a claim of full distributed orchestration.

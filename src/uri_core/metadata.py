@@ -94,7 +94,8 @@ class _PageParser(HTMLParser):
         if clean:
             if self.in_title:
                 self.title_parts.append(clean)
-            self.text_parts.append(clean)
+            else:
+                self.text_parts.append(clean)
 
 
 def extract_html_page(html: str, source_url: str) -> ExtractedPage:

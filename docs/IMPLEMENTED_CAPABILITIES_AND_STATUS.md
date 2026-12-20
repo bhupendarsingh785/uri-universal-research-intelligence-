@@ -550,4 +550,4 @@ This addendum supersedes the stale snapshot metadata at the top of this document
 - Task dependencies are persisted, but restartable DAG scheduling and parallel workers are not implemented.
 - The retry budget is recorded/enforced by the store; no automatic retry policy is enabled.
 - Cross-process worker leases, heartbeats, stale-worker fencing and distributed locking are not implemented.
-- Exact-head CI passed on Python 3.11/3.12/3.13: 305/305 each (run 50603092247; commit `3774e851cc09b1634cad8357500b9dc46449e19d`).
+- Exact-head CI passed on Python 3.11/3.12/3.13: 306/306 each (run 50603228362; commit `09aa0abcd79d6bc57d54b580c0dfba5340beac6a`).

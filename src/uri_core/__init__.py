@@ -23,6 +23,7 @@ from .model_planner import StructuredPlanner, TASK_PLAN_SCHEMA
 from .agent_creator import StructuredAgentCreator, AGENT_SPEC_SCHEMA
 from .sandbox import DockerSandboxRunner, SandboxConfig, SandboxResult, SandboxUnavailable
 from .health import HealthMonitor, HealthObservation, HealthReport, HealthResult, HealthStatus
+from .openai_adapter import ModelProviderError, OpenAIResponsesClient
 
 __all__ = [
     "EvidenceRecord",
@@ -87,4 +88,6 @@ __all__ = [
     "HealthReport",
     "HealthResult",
     "HealthStatus",
+    "ModelProviderError",
+    "OpenAIResponsesClient",
 ]

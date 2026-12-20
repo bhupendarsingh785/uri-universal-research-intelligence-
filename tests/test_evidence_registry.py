@@ -245,3 +245,53 @@ def test_metadata_round_trips_as_normal_json_containers(tmp_path):
     assert registry.get(result["record_id"])["metadata"] == {
         "nested": {"labels": ["science", "physics"]}
     }
+
+
+def test_evidence_revisions_are_append_only_and_deduplicated_by_snapshot(tmp_path):
+    registry = EvidenceRegistry(tmp_path / "uri.sqlite3")
+    first = record()
+    initial = registry.ingest(first)
+    assert initial["inserted"] is True
+    versions = registry.versions(initial["record_id"])
+    assert len(versions) == 1
+    assert versions[0]["version"] == 1
+
+    changed = record(title="Updated paper title", metadata={"source_kind": "primary", "revision": 2})
+    second = registry.ingest_version(changed)
+    assert second == {
+        "record_id": initial["record_id"],
+        "version": 2,
+        "record_inserted": False,
+        "version_inserted": True,
+    }
+    duplicate = registry.ingest_version(changed)
+    assert duplicate["version"] == 2
+    assert duplicate["version_inserted"] is False
+    assert registry.get(initial["record_id"])["title"] == "A research paper"
+    assert [item["title"] for item in registry.versions(initial["record_id"])] == [
+        "A research paper", "Updated paper title"
+    ]
+
+
+def test_evidence_revision_hash_ignores_retrieval_timestamp(tmp_path):
+    registry = EvidenceRegistry(tmp_path / "uri.sqlite3")
+    first = registry.ingest(record())
+    later = record(retrieved_at=NOW.replace(hour=2))
+    result = registry.ingest_version(later)
+    assert result["version"] == 1
+    assert result["version_inserted"] is False
+    assert len(registry.versions(first["record_id"])) == 1
+
+
+def test_evidence_revision_migration_backfills_existing_v1_records(tmp_path):
+    from uri_core.store import SQLiteEvidenceStore
+    target = SQLiteEvidenceStore(tmp_path / "legacy.sqlite3")
+    record_id, _ = target.add(record())
+    with target._connect() as db:
+        db.execute("DROP TABLE evidence_versions")
+        db.execute("DELETE FROM schema_migrations WHERE version=2")
+    reopened = SQLiteEvidenceStore(target.database)
+    versions = reopened.get_versions(record_id)
+    assert len(versions) == 1
+    assert versions[0]["version"] == 1
+    assert versions[0]["title"] == "A research paper"

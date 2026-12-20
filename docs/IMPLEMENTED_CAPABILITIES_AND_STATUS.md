@@ -470,3 +470,8 @@ Added `OpenAlexProvider` for bounded Works metadata search. It maps OpenAlex IDs
 ### Source policy audit hardening
 
 The policy registry now enforces append-only event history with SQLite triggers that reject event updates and deletes. A newer review for the same host supersedes the previous active decision, including when a new decision is DENIED; an older approval can no longer remain effective behind a newer denial. Regression tests cover both invariants. CI run #89 passed on Python 3.11, 3.12, and 3.13 for commit 3144c6a, including the immutable-history and supersession regressions.
+
+
+## Addendum — PubMed E-utilities metadata adapter (implementation; CI pending)
+
+Added `PubMedProvider` to `src/uri_core/discovery.py` and exported it from `uri_core`. It performs sequential ESearch and ESummary requests, maps PMID, title, authors, journal, publication date and DOI when supplied, and returns citation metadata only. It sends the configured `email` and `tool` parameters and supports an optional API key. It does not fetch abstracts, PMC full text, PDFs, or bulk baseline/update XML. Tests cover sequential calls, empty results, metadata mapping, credentials and API-key handling. A shared cross-process rate scheduler, live NCBI contract test, and full CI verification remain outstanding. NCBI's official E-utilities guidance requires the `tool` and `email` identifiers and documents 3 requests/second without a key and 10/second by default with a key; the connector deliberately does not assume that its own per-instance sequencing controls other URI workers.

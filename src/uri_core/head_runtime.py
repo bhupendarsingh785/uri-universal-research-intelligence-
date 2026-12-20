@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from typing import Callable
 
 from .agent_creator import StructuredAgentCreator
@@ -29,7 +30,7 @@ def create_head_agent_runtime(
     *,
     database: str,
     model: str,
-    executor_builder: Callable,
+    executor_builder: Callable | None = None,
     approval_callback: Callable[[AgentTask], bool] | None = None,
     verifier: Callable[[AgentTask, object], bool] | None = None,
     api_key_env: str = "OPENAI_API_KEY",
@@ -42,8 +43,8 @@ def create_head_agent_runtime(
     """
     if not isinstance(database, str) or not database.strip():
         raise ValueError("database must be a non-empty path")
-    if not callable(executor_builder):
-        raise TypeError("executor_builder must be callable")
+    if executor_builder is not None and not callable(executor_builder):
+        raise TypeError("executor_builder must be callable or None")
     store = SQLiteAgentStore(database)
     registry = AgentRegistry(store)
     tools = ToolRegistry(registry, approval_callback=approval_callback)

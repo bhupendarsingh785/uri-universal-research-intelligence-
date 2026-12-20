@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import contextmanager
+from typing import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import StrEnum
@@ -108,11 +110,16 @@ class SourcePolicyRegistry:
                     ON source_policy_current(host, active);
             """)
 
-    def _connect(self):
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(self.database, timeout=10)
         db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys=ON")
-        return db
+        try:
+            db.execute("PRAGMA foreign_keys=ON")
+            with db:
+                yield db
+        finally:
+            db.close()
 
     @staticmethod
     def _iso(value: datetime) -> str:
@@ -157,8 +164,16 @@ class SourcePolicyRegistry:
             return {"allowed": False, "reason": "invalid_url", "policy_id": None}
         if not isinstance(action, SourceAction):
             raise TypeError("action must be a SourceAction")
-        parsed = urlsplit(url)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        try:
+            parsed = urlsplit(url)
+            port = parsed.port
+        except ValueError:
+            return {"allowed": False, "reason": "invalid_or_non_https_url", "policy_id": None}
+        if (
+            parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+            or port not in (None, 443) or "\\" in url
+            or any(character.isspace() or ord(character) < 0x20 for character in url)
+        ):
             return {"allowed": False, "reason": "invalid_or_non_https_url", "policy_id": None}
         try:
             host = parsed.hostname.encode("idna").decode("ascii").lower().rstrip(".")

@@ -429,6 +429,131 @@ class OpenAlexProvider:
         return tuple(results)
 
 
+
+class PubMedProvider:
+    """Search PubMed through NCBI E-utilities; returns citation metadata only.
+
+    Requests are deliberately sequential. A shared cross-process rate scheduler
+    is still required before enabling this provider in multi-worker production.
+    """
+
+    name = "pubmed"
+
+    def __init__(
+        self,
+        *,
+        email: str,
+        tool: str = "URIResearch",
+        api_key: str | None = None,
+        timeout: float = 10.0,
+        opener: Callable = urllib.request.urlopen,
+    ) -> None:
+        _validate_timeout(timeout)
+        if not isinstance(email, str) or "@" not in email or any(c.isspace() for c in email):
+            raise ValueError("email must be a valid contact email")
+        if not isinstance(tool, str) or not tool.strip() or any(c.isspace() for c in tool):
+            raise ValueError("tool must be a non-empty identifier without spaces")
+        if api_key is not None and (
+            not isinstance(api_key, str) or not api_key.strip()
+            or any(c.isspace() for c in api_key)
+        ):
+            raise ValueError("api_key must be a non-empty token or None")
+        self.email = email
+        self.tool = tool
+        self.api_key = api_key
+        self.timeout = timeout
+        self._opener = opener
+
+    def _request(self, endpoint: str, params: dict[str, str], accept: str) -> bytes:
+        values = dict(params)
+        values.update({"email": self.email, "tool": self.tool})
+        if self.api_key:
+            values["api_key"] = self.api_key
+        url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/" + endpoint
+        request = urllib.request.Request(
+            url + "?" + urllib.parse.urlencode(values),
+            headers={"Accept": accept, "User-Agent": "URI-Research/0.4"},
+        )
+        with self._opener(request, timeout=self.timeout) as response:
+            return _read_bounded(response, "PubMed E-utilities")
+
+    def search(self, query: str, limit: int = 10) -> tuple[DiscoveredSource, ...]:
+        query = _validate_query(query, limit)
+        search_payload = json.loads(self._request(
+            "esearch.fcgi",
+            {"db": "pubmed", "term": query, "retmax": str(limit), "retmode": "json"},
+            "application/json",
+        ).decode("utf-8"))
+        esearch = search_payload.get("esearchresult") if isinstance(search_payload, dict) else None
+        id_list = esearch.get("idlist") if isinstance(esearch, dict) else None
+        if not isinstance(id_list, list):
+            raise ValueError("PubMed ESearch response idlist must be a list")
+        pmids = [item for item in id_list[:limit] if isinstance(item, str) and item.isdigit()]
+        if not pmids:
+            return ()
+        summary_payload = json.loads(self._request(
+            "esummary.fcgi",
+            {"db": "pubmed", "id": ",".join(pmids), "retmode": "json"},
+            "application/json",
+        ).decode("utf-8"))
+        summary = summary_payload.get("result") if isinstance(summary_payload, dict) else None
+        if not isinstance(summary, dict):
+            raise ValueError("PubMed ESummary response result must be an object")
+        records = []
+        for pmid in pmids:
+            item = summary.get(pmid)
+            if not isinstance(item, dict):
+                continue
+            title = item.get("title")
+            if not isinstance(title, str) or not title.strip():
+                continue
+            authors_raw = item.get("authors")
+            authors = tuple(
+                author["name"].strip()
+                for author in authors_raw
+                if isinstance(author, dict) and isinstance(author.get("name"), str)
+                and author["name"].strip()
+            ) if isinstance(authors_raw, list) else ()
+            article_ids = item.get("articleids")
+            doi = next((
+                entry.get("value") for entry in article_ids
+                if isinstance(entry, dict) and entry.get("idtype") == "doi"
+                and isinstance(entry.get("value"), str) and entry.get("value").strip()
+            ), None) if isinstance(article_ids, list) else None
+            pubdate = item.get("pubdate")
+            published_at = None
+            if isinstance(pubdate, str):
+                import re
+                match = re.search(r"(?<!\\d)(\\d{4})(?:\\s+([A-Za-z]{3}))?(?:\\s+(\\d{1,2}))?", pubdate)
+                if match:
+                    month_names = {name: number for number, name in enumerate(
+                        ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}
+                    try:
+                        month = month_names.get(match.group(2), 1)
+                        day = int(match.group(3) or 1)
+                        published_at = datetime(int(match.group(1)), month, day, tzinfo=timezone.utc)
+                    except (ValueError, TypeError):
+                        published_at = None
+            journal = item.get("fulljournalname") or item.get("source")
+            records.append(DiscoveredSource(
+                provider=self.name,
+                source_id=pmid,
+                title=title.strip(),
+                source_url="https://pubmed.ncbi.nlm.nih.gov/" + pmid + "/",
+                publisher=journal if isinstance(journal, str) else None,
+                authors=authors,
+                published_at=published_at,
+                metadata={
+                    "pmid": pmid,
+                    "doi": doi,
+                    "pubtype": tuple(item.get("pubtype", ())) if isinstance(item.get("pubtype"), list) else (),
+                    "provider": "NCBI E-utilities",
+                },
+            ))
+        return tuple(records)
+
+
 class SourceDiscovery:
     """Run explicitly selected providers with per-provider failure isolation."""
 

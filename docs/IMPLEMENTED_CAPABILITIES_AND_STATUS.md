@@ -466,3 +466,7 @@ This registry does not infer legal rights, scrape terms, or prove permission. Mu
 ## Addendum — OpenAlex metadata discovery
 
 Added `OpenAlexProvider` for bounded Works metadata search. It maps OpenAlex IDs, DOI, title, authors, publication year, venue, open-access metadata, and provider-reported license claims. Optional API keys are sent as Bearer credentials, not embedded in URLs; optional contact email supports the polite pool. Selected rate-limit and Retry-After headers are retained as metadata. This is not a shared rate-budget scheduler, full-text downloader, license grant, or live-provider certification. CI run #84 is pending for the exact provider/test head; earlier source-policy integration CI run #81 passed on Python 3.11, 3.12, and 3.13.
+
+### Source policy audit hardening
+
+The policy registry now enforces append-only event history with SQLite triggers that reject event updates and deletes. A newer review for the same host supersedes the previous active decision, including when a new decision is DENIED; an older approval can no longer remain effective behind a newer denial. Regression tests cover both invariants. CI for this additional hardening is pending on the exact current head.

@@ -205,3 +205,6 @@ See `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md` for REQ-LANG-001..0
 - **REQ-TASK-006 — Cancellation:** Persist cancellation requests. Pending tasks may be cancelled immediately; running executors receive a cancellation token and MUST check it at safe interruption points, then stop safely.
 - **REQ-TASK-007 — Verification:** Test migration from existing databases, persistence across restart, invalid transitions, concurrent transition races, idempotency conflicts, crash recovery, cancellation, retry exhaustion, and unsafe-replay denial.
 - **REQ-TASK-008 — Orchestrator integration:** HeadAgent execution MUST create and transition durable task records and expose run status/recovery. A task-store primitive alone does not satisfy this requirement.
+
+
+- **REQ-TASK-009 — Reproducible task recovery:** Persist the validated task input context required by an executor. Explicit resume after restart MUST restore the original goal, capability, action class, context and dependency references; missing or unsuccessful dependencies MUST block resumption.

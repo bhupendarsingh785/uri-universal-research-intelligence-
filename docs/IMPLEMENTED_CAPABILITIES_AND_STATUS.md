@@ -551,3 +551,14 @@ This addendum supersedes the stale snapshot metadata at the top of this document
 - The retry budget is recorded/enforced by the store; no automatic retry policy is enabled.
 - Cross-process worker leases, heartbeats, stale-worker fencing and distributed locking are not implemented.
 - Exact-head CI passed on Python 3.11/3.12/3.13: 306/306 each (run 50603228362; commit `09aa0abcd79d6bc57d54b580c0dfba5340beac6a`).
+
+
+### Durable task recovery — follow-on increment
+
+- Agent schema v4 adds `context_json`; task records now retain the original validated executor context and include it in idempotency identity.
+- `HeadAgent.resume_task(task_run_id)` explicitly requeues an eligible interrupted/failed/blocked task, checks that every dependency has succeeded, restores the original goal/capability/action/context, binds a ready specialist, and executes with cooperative cancellation and output verification.
+- Unsafe system-modifying, external-side-effect and destructive tasks are not automatically resumed.
+- Restart recovery regression test proves the original context is restored and the task completes as attempt 2.
+- Exact-head CI run 50603420589: 308/308 passed on Python 3.11, 3.12 and 3.13.
+
+Still open: parallel DAG execution, worker leases/heartbeats/fencing, run-level summary API, persistent scheduler service, automatic retry policy, and distributed recovery.

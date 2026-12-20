@@ -24,6 +24,7 @@ from .agent_creator import StructuredAgentCreator, AGENT_SPEC_SCHEMA
 from .sandbox import DockerSandboxRunner, SandboxConfig, SandboxResult, SandboxUnavailable
 from .health import HealthMonitor, HealthObservation, HealthReport, HealthResult, HealthStatus
 from .openai_adapter import ModelProviderError, OpenAIResponsesClient
+from .head_runtime import HeadAgentRuntime, create_head_agent_runtime
 
 __all__ = [
     "EvidenceRecord",
@@ -90,4 +91,6 @@ __all__ = [
     "HealthStatus",
     "ModelProviderError",
     "OpenAIResponsesClient",
+    "HeadAgentRuntime",
+    "create_head_agent_runtime",
 ]

@@ -130,3 +130,14 @@ def test_system_modification_tasks_cannot_be_resumed_automatically(tmp_path):
     store.recover_interrupted_task_runs()
     with pytest.raises(PermissionError, match="system-modifying"):
         store.resume_task_run(task["task_run_id"])
+
+
+def test_task_context_is_persisted_and_part_of_idempotent_identity(tmp_path):
+    store = SQLiteAgentStore(tmp_path / "task-context.sqlite")
+    task = create(store, context=(("tool", "research.execute_dsl"), ("mode", "strict")))
+    reopened = SQLiteAgentStore(tmp_path / "task-context.sqlite")
+    assert reopened.get_task_run(task["task_run_id"])["context"] == (
+        ("tool", "research.execute_dsl"), ("mode", "strict")
+    )
+    with pytest.raises(ValueError, match="different task"):
+        create(reopened, context=(("tool", "other"), ("mode", "strict")))

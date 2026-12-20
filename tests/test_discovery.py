@@ -7,8 +7,16 @@ import pytest
 
 from uri_core.discovery import (
     ArxivProvider, CrossrefProvider, EuropePMCProvider, OpenAlexProvider,
-    PubMedProvider, SourceDiscovery,
+    PubMedProvider, SourceDiscovery, _NoRedirectHandler,
 )
+
+
+def test_default_discovery_redirect_handler_refuses_redirects():
+    handler = _NoRedirectHandler()
+    assert handler.redirect_request(
+        req=None, fp=None, code=302, msg="Found", headers={}, newurl="https://other.example/"
+    ) is None
+
 
 
 class FakeResponse:

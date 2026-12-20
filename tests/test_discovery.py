@@ -117,3 +117,92 @@ def test_discovery_rejects_duplicate_provider_names():
 
     with pytest.raises(ValueError, match="unique"):
         SourceDiscovery((Provider(), Provider()))
+
+
+def test_crossref_ignores_malformed_author_and_license_fields():
+    payload = {"message": {"items": [{
+        "DOI": "10.1234/safe",
+        "title": ["Safe record"],
+        "author": None,
+        "license": {"unexpected": "shape"},
+    }]}}
+    provider = CrossrefProvider(
+        "uri@example.org",
+        opener=lambda request, timeout: FakeResponse(json.dumps(payload).encode()),
+    )
+    records = provider.search("safe")
+    assert len(records) == 1
+    assert records[0].authors == ()
+    assert records[0].license_url is None
+
+
+def test_crossref_skips_malformed_items_without_aborting_batch():
+    payload = {"message": {"items": [
+        None,
+        {"DOI": "10.1234/valid", "title": ["Valid"]},
+        {"DOI": ["bad"], "title": ["Invalid DOI shape"]},
+    ]}}
+    provider = CrossrefProvider(
+        "uri@example.org",
+        opener=lambda request, timeout: FakeResponse(json.dumps(payload).encode()),
+    )
+    records = provider.search("safe")
+    assert [record.title for record in records] == ["Valid"]
+
+
+def test_europe_pmc_maps_identifiers_abstract_and_metadata():
+    payload = {"resultList": {"result": [{
+        "title": "A Europe PMC paper",
+        "pmid": "12345",
+        "pmcid": "PMC98765",
+        "doi": "10.5555/example",
+        "authorList": {"author": [{"fullName": "Ada Lovelace"}]},
+        "journalTitle": "Example Journal",
+        "firstPublicationDate": "2025-04-03",
+        "abstractText": "A short abstract.",
+        "isOpenAccess": "Y",
+        "license": "CC BY",
+    }]}}
+    calls = []
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        return FakeResponse(json.dumps(payload).encode())
+
+    records = EuropePMCProvider(opener=opener).search("quantum", 4)
+    assert len(records) == 1
+    record = records[0]
+    assert record.provider == "europe_pmc"
+    assert record.source_id == "doi:10.5555/example"
+    assert record.source_url == "https://doi.org/10.5555/example"
+    assert record.authors == ("Ada Lovelace",)
+    assert record.publisher == "Example Journal"
+    assert record.abstract == "A short abstract."
+    assert record.metadata["pmcid"] == "PMC98765"
+    assert record.metadata["is_open_access"] == "Y"
+    assert record.metadata["license"] == "CC BY"
+    assert "resultType=core" in calls[0]
+
+
+def test_europe_pmc_uses_pmcid_or_pmid_when_doi_is_missing():
+    payload = {"resultList": {"result": [
+        {"title": "PMC record", "pmcid": "PMC123"},
+        {"title": "PubMed record", "pmid": "456"},
+    ]}}
+    provider = EuropePMCProvider(
+        opener=lambda request, timeout: FakeResponse(json.dumps(payload).encode())
+    )
+    records = provider.search("biology")
+    assert records[0].source_url.endswith("/PMC/PMC123")
+    assert records[1].source_url.endswith("/MED/456")
+
+
+@pytest.mark.parametrize("timeout", [0, -1, 61, True, "10"])
+def test_provider_rejects_invalid_timeout(timeout):
+    with pytest.raises(ValueError):
+        EuropePMCProvider(timeout=timeout)
+
+
+def test_discovery_bounds_query_length():
+    with pytest.raises(ValueError, match="500"):
+        ArxivProvider().search("x" * 501)

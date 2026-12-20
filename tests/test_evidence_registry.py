@@ -177,3 +177,49 @@ def test_complete_full_text_record_has_full_metadata_completeness():
     assessment = assess_completeness(item)
     assert assessment.score == 100
     assert assessment.missing_fields == ()
+
+
+@pytest.mark.parametrize("title", [None, 7, "   "])
+def test_rejects_invalid_title_types_or_empty_values(title):
+    with pytest.raises((TypeError, ValueError)):
+        record(title=title)
+
+
+@pytest.mark.parametrize("url", [
+    "https://example.org:99999/paper",
+    "https://example.org:bad/paper",
+    "https://[::1/paper",
+])
+def test_rejects_malformed_url_authorities(url):
+    with pytest.raises(ValueError, match="malformed"):
+        record(source_url=url)
+
+
+def test_normalizes_ipv6_authority_without_dropping_brackets():
+    item = record(source_url="HTTPS://[2001:db8::1]:443/paper#part")
+    assert item.normalized_url == "https://[2001:db8::1]/paper"
+
+
+def test_normalizes_unicode_hostname_to_idna():
+    item = record(source_url="https://bücher.example/paper")
+    assert item.normalized_url == "https://xn--bcher-kva.example/paper"
+
+
+@pytest.mark.parametrize("metadata", [
+    None,
+    {"bad": object()},
+    {"not_finite": float("nan")},
+])
+def test_rejects_non_json_or_non_finite_metadata(metadata):
+    with pytest.raises((TypeError, ValueError), match="metadata"):
+        record(metadata=metadata)
+
+
+def test_rejects_wrong_status_type():
+    with pytest.raises(TypeError, match="EvidenceStatus"):
+        record(status="full_text")
+
+
+def test_rejects_non_datetime_published_at():
+    with pytest.raises(TypeError, match="published_at"):
+        record(published_at="2026-12-20")

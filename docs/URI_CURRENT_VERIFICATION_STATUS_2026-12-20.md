@@ -80,3 +80,17 @@ A live GitHub read of the repository configuration found that the default `main`
 ### Newest candidate commit
 
 The workflow pinning change is commit `48f2c0e2e6ad7ef84264c9511a7c89326dad0b12`. Its exact-head CI run [50609084314](https://github.com/bhupendarsingh785/uri-universal-research-intelligence-/actions/runs/50609084314) was still running when this addendum was written; do not treat it as passed until GitHub reports completion and every required job succeeds.
+
+
+## Subsequent repository and governance updates
+
+- Exact-head run [50609297090](https://github.com/bhupendarsingh785/uri-universal-research-intelligence-/actions/runs/50609297090) passed on code/CI baseline `1e62a5401b6400228fc9ac2a5cd16dbcefa625d9`. It included the opt-in guarded self-improvement PR job; that job remained disabled because `URI_AUTO_PR_ENABLED` was not enabled.
+- Added a current requirement-to-code-to-test matrix: [URI_CURRENT_REQUIREMENT_TRACEABILITY_2026-12-20.md](URI_CURRENT_REQUIREMENT_TRACEABILITY_2026-12-20.md). It marks end-to-end research/learning/creation and production environment acceptance as in progress rather than overstating partial code.
+- Added [URI_OPEN_PULL_REQUEST_CONSOLIDATION_AUDIT_2026-12-20.md](URI_OPEN_PULL_REQUEST_CONSOLIDATION_AUDIT_2026-12-20.md). PR #4–#8 file paths are present in the PR #9 candidate tree, though many files are later versions. PR #1/#2 guarded self-improvement behavior has been ported into PR #9 as a gated job. No older PR has been merged or closed.
+- Added [SELF_IMPROVEMENT_POLICY.md](SELF_IMPROVEMENT_POLICY.md). Automatic PR creation remains disabled unless the repository owner sets `URI_AUTO_PR_ENABLED=true` and enables the GitHub setting permitting Actions to create pull requests. It never auto-merges or deploys.
+- Marked the old implementation inventory, old traceability table and earlier repository/PR audits as historical snapshots to avoid stale CI/status claims.
+- The CI workflow now uses immutable SHA pins for checkout, setup-python and Gitleaks; Gitleaks scans full Git history and is scheduled weekly.
+- Live GitHub configuration still shows `main` branch protection disabled and no rulesets. This is a release blocker; the available connection cannot write branch-protection/ruleset settings.
+- Production hosting remains unselected. No production deployment, live provider credential test, managed PostgreSQL HA/failover, or production rollback drill has been performed.
+
+The newest documentation commits after code baseline `1e62a540...` are verified independently by their exact-head CI runs where completed; always inspect the latest branch run before treating the current documentation head as verified.

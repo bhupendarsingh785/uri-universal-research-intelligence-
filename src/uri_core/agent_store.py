@@ -396,7 +396,8 @@ class SQLiteAgentStore:
                 if old is not None:
                     same = (old["run_id"] == run_id.strip() and old["goal"] == goal.strip()
                             and old["capability"] == capability.strip() and old["action_class"] == action_class.strip()
-                            and old["dependencies_json"] == deps and old["agent_id"] == agent_id and old["task_id"] == task_id)
+                            and old["dependencies_json"] == deps and old["agent_id"] == agent_id and old["task_id"] == task_id
+                            and old["max_attempts"] == max_attempts)
                     if not same:
                         raise ValueError("idempotency_key was already used for a different task")
                     return self._task_run_dict(old)
@@ -504,8 +505,8 @@ class SQLiteAgentStore:
 
     def resume_task_run(self, task_run_id: str) -> dict[str, Any]:
         current = self.get_task_run(task_run_id)
-        if current["action_class"] in {"external_side_effect","destructive"}:
-            raise PermissionError("external/destructive tasks cannot be automatically resumed")
+        if current["action_class"] in {"modify_system","external_side_effect","destructive"}:
+            raise PermissionError("system-modifying, external-side-effect, or destructive tasks cannot be automatically resumed")
         if current["attempt_count"] >= current["max_attempts"]:
             raise RuntimeError("task retry limit exhausted")
         return self.transition_task_run(task_run_id,state="pending",expected_state=current["state"],

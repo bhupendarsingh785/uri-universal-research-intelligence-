@@ -29,9 +29,9 @@ For each meaningful change: define acceptance criteria, implement one complete v
 
 A passing test suite is evidence, not proof that a system has zero defects. URI will report verified scope and known limitations honestly.
 
-## Initial status
+## Current implementation status
 
-This README establishes the project charter only. Runtime services, model integrations, research collectors, agents, and user interfaces are not yet implemented. Technology choices must be reconciled with the full agreed requirements before they are locked in.
+The repository contains an early Python core: validated evidence records, SQLite persistence and metadata search, bounded allow-listed HTTPS text acquisition, multi-topic fetch coordination, validated research plans, a plan execution bridge, a durable research-attempt ledger, and conservative HTML metadata/visible-text extraction. These are implemented code paths, not a complete research product. Automated source discovery, PDF/scientific dataset connectors, robots/terms enforcement, evidence synthesis, model training, agent orchestration, user interfaces, and production operations remain unimplemented. See `docs/IMPLEMENTED_CAPABILITIES_AND_STATUS.md` and `docs/REQUIREMENT_TRACEABILITY.md` for scope and verification status.
 
 
 ## First implemented slice

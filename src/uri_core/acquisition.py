@@ -16,6 +16,8 @@ from enum import StrEnum
 from typing import Callable
 from urllib.parse import urlsplit
 
+from .source_policy import SourceAction, SourcePolicyRegistry
+
 
 class AcquisitionStatus(StrEnum):
     SUCCESS = "success"
@@ -162,10 +164,20 @@ class TextSourceFetcher:
         policy: SourcePolicy,
         opener_factory: Callable | None = None,
         resolver: Callable = socket.getaddrinfo,
+        source_policy_registry: SourcePolicyRegistry | None = None,
+        source_action: SourceAction = SourceAction.FULL_TEXT,
     ) -> None:
+        if source_policy_registry is not None and not isinstance(
+            source_policy_registry, SourcePolicyRegistry
+        ):
+            raise TypeError("source_policy_registry must be a SourcePolicyRegistry or None")
+        if not isinstance(source_action, SourceAction):
+            raise TypeError("source_action must be a SourceAction")
         self.policy = policy
         self._opener_factory = opener_factory
         self._resolver = resolver
+        self._source_policy_registry = source_policy_registry
+        self._source_action = source_action
 
     def _allowed_url(self, url: str) -> tuple[bool, str]:
         if not isinstance(url, str) or not url:
@@ -241,6 +253,16 @@ class TextSourceFetcher:
         )
 
     def fetch(self, url: str) -> AcquisitionResult:
+        if self._source_policy_registry is not None:
+            decision = self._source_policy_registry.evaluate(
+                url=url, action=self._source_action
+            )
+            if not decision["allowed"]:
+                return AcquisitionResult(
+                    url=url if isinstance(url, str) else "",
+                    status=AcquisitionStatus.BLOCKED,
+                    detail=f"source policy denied acquisition: {decision['reason']}",
+                )
         allowed, reason = self._allowed_url(url)
         if not allowed:
             return AcquisitionResult(url=url, status=AcquisitionStatus.BLOCKED, detail=reason)

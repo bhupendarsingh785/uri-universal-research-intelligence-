@@ -6,7 +6,7 @@ are untrusted source claims; callers must preserve their provenance.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
@@ -38,7 +38,7 @@ def _date(value: str | None) -> datetime | None:
     except ValueError:
         return None
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=__import__("datetime").timezone.utc)
+        return parsed.replace(tzinfo=timezone.utc)
     return parsed
 
 

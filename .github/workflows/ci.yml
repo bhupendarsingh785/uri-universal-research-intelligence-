@@ -93,3 +93,45 @@ jobs:
         env:
           URI_TEST_POSTGRES_DSN: postgresql://uri:uri-test-password@localhost:5432/uri_test
         run: python -m pytest -q tests/test_postgres_worker_queue.py
+
+  open-self-improvement-pr:
+    name: Open guarded self-improvement PR
+    needs: [secret-scan, test, postgres-integration]
+    if: >-
+      github.event_name == 'push' &&
+      startsWith(github.ref, 'refs/heads/uri/') &&
+      vars.URI_AUTO_PR_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Open PR after every verification gate succeeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if gh pr view "$BRANCH_NAME" --json url --jq .url >/tmp/pr-url.txt 2>/dev/null; then
+            echo "Pull request already exists: $(cat /tmp/pr-url.txt)"
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH_NAME" \
+              --title "URI self-improvement: $BRANCH_NAME" \
+              --body "$(cat <<EOF
+          ## Automated verification
+          - Branch: $BRANCH_NAME
+          - Proposed commit: $COMMIT_SHA
+          - Full-history secret scan, Python 3.11/3.12/3.13 checks, and PostgreSQL integration completed successfully before this PR-creation job ran.
+
+          ## Review and safety
+          - This workflow opens a PR only after all verification jobs pass.
+          - It never merges, pushes to main, deploys, or changes repository settings.
+          - Security-sensitive, permission, workflow, dependency, data-retention, and externally visible changes require human review.
+          - Passing tests do not prove absence of defects.
+          EOF
+          )"
+          fi

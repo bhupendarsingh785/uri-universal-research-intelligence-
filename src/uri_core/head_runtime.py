@@ -85,6 +85,9 @@ def create_head_agent_runtime(
         planner=planner,
         approval_callback=approval_callback,
         verifier=verifier,
+        agent_creator=lambda goal, capability: creator.create_for_goal(
+            goal, required_capability=capability
+        ),
         max_tasks_per_run=max_tasks_per_run,
     )
     return HeadAgentRuntime(

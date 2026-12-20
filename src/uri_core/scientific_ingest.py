@@ -141,7 +141,7 @@ class ScientificIngestor:
             return IngestionResult(IngestionStatus.DEPENDENCY_MISSING,
                                    detail="optional PDF parser dependency is not installed")
         except (UnicodeError, ValueError, csv.Error, json.JSONDecodeError,
-                ElementTree.ParseError, zipfile.BadZipFile, OSError) as exc:
+                ElementTree.ParseError, zipfile.BadZipFile, OSError, RecursionError) as exc:
             return IngestionResult(IngestionStatus.PARSE_ERROR,
                                    detail=f"input could not be parsed ({type(exc).__name__})")
 
@@ -186,8 +186,20 @@ class ScientificIngestor:
         text = payload.decode("utf-8-sig", errors="strict")
         if len(text) > self.limits.max_text_chars:
             raise _TooLarge("JSON text exceeds character limit")
-        value = json.loads(text, parse_constant=lambda value: (_ for _ in ()).throw(
-            _Rejected(f"non-finite JSON number {value} is forbidden")))
+        def reject_duplicate_keys(pairs):
+            result = {}
+            for key, item in pairs:
+                if key in result:
+                    raise _Rejected("JSON object contains duplicate keys")
+                result[key] = item
+            return result
+
+        value = json.loads(
+            text,
+            object_pairs_hook=reject_duplicate_keys,
+            parse_constant=lambda value: (_ for _ in ()).throw(
+                _Rejected(f"non-finite JSON number {value} is forbidden")),
+        )
         stack = [(value, 1)]
         nodes = 0
         while stack:

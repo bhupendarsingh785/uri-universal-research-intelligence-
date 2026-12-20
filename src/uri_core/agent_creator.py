@@ -42,9 +42,13 @@ class StructuredAgentCreator:
         self.factory = factory
         self.available_tools = available_tools
 
-    def create_for_goal(self, goal: str) -> AgentRecord:
+    def create_for_goal(self, goal: str, *, required_capability: str | None = None) -> AgentRecord:
         if not isinstance(goal, str) or not goal.strip():
             raise ValueError("agent goal must be a non-empty string")
+        if required_capability is not None and (
+            not isinstance(required_capability, str) or not required_capability.strip()
+        ):
+            raise ValueError("required_capability must be a non-empty string or None")
         tools = self.available_tools()
         if isinstance(tools, (str, bytes)):
             raise TypeError("available_tools must return an iterable of tool names")

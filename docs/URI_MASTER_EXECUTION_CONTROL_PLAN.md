@@ -270,7 +270,28 @@ Do not begin downstream work if its upstream security/data contract is unstable.
 
 All source-specific provider quotas, licenses, API semantics and versions must be checked against their current official primary documentation at implementation time.
 
-## 12. Immediate execution checklist
+## 12. Stage 0 — preliminary code-review findings (not yet confirmed defects)
+
+The following are concrete review leads observed during an initial source read. They are intentionally classified as **audit findings to validate**, not automatically declared bugs. Each must receive a reproduction/test or a documented design decision before implementation.
+
+1. **Shallow immutability of evidence metadata:** `EvidenceRecord` is a frozen dataclass, but its `metadata` field is a mutable dictionary and nested values can remain mutable. Decide on defensive deep-copy/freeze semantics and test mutation before/after persistence.
+2. **Structured data representation gap:** `EvidenceStatus.STRUCTURED_DATA` exists, but `EvidenceRecord` only permits non-empty `content` for `FULL_TEXT`. Define structured-data manifests/object references and schema/version fields instead of overloading text content.
+3. **URL-only evidence uniqueness:** SQLite uniqueness is based on normalized URL. This prevents overwrite but does not model changed versions at the same URL, DOI/PMID equivalence, mirrors, content hashes or source revisions. Design identity vs version vs content-hash semantics before changing the schema.
+4. **Clock injection and reproducibility:** Research persistence timestamps are generated inside the service. Assess injectable clocks and deterministic task/run identifiers for reproducible tests and replay.
+5. **Failure observability contract:** The multi-topic runner converts exceptions into generic network-error outcomes. Verify that the promised protected operational logs actually exist and are correlated; otherwise add a safe structured event sink and avoid claiming logs that are not emitted.
+6. **Discovery network boundary:** Discovery adapters issue outbound HTTP requests directly through their provider openers and only optionally use the shared rate limiter. Discovery is not the same action as full-text acquisition, but it still needs a centralized, constrained egress/timeout/redirect/response policy and explicit provider policy classification.
+7. **Shared limiter configuration consistency:** The scheduler shares request slots but does not persist/compare the configured interval across workers. Workers pointed at one DB with different intervals could silently apply inconsistent pacing. Add a configuration fingerprint/consistency check or a single authoritative provider policy store.
+8. **Retry and cooldown gap:** The scheduler reserves proactive slots but does not coordinate Retry-After/429 cooldown, bounded retry budgets, jitter, circuit breaking or provider credit budgets. Add explicit finite state and tests; never retry policy denials or permanent errors.
+9. **Source discovery error visibility:** Provider failures are isolated, but verify whether enough safe structured context is preserved for diagnosis without logging secrets or raw response bodies.
+10. **Parser resource boundaries:** The HTML parser has no standalone input-size/CPU budget in its interface. Before accepting PDF/XML/ZIP or other untrusted formats, define isolated worker limits, decompression caps, quarantine and cancellation.
+11. **Source policy and audit durability:** Review event history has append-only triggers, while current-state rows are mutable by design. Test crash/recovery consistency between current state and event history, concurrent reviews/revocations, database tampering assumptions and restore behavior.
+12. **Schema migration lifecycle:** Inspect all current tables and initialization paths for versioned migrations, upgrade/downgrade policy, transaction safety and old-database fixtures. Do not treat CREATE TABLE IF NOT EXISTS as a complete migration system.
+13. **Documentation drift:** The README and status/traceability documents have historically contained older connector and CI descriptions. Reconcile every statement with exact main-branch files and Actions runs; preserve old defect history without presenting stale status as current.
+14. **Provider adapter contract gaps:** Verify pagination, maximum response size, malformed payload behavior, date parsing, retry headers, auth redaction, provider identity and live schema drift consistently across all five adapters.
+
+No code fix is authorized by this list alone until each lead is reproduced or confirmed against contracts. The first implementation work should prioritize confirmed P0 correctness/security/data-integrity findings.
+
+## 13. Immediate execution checklist
 
 - [ ] Stage 0: enumerate all repository files and public interfaces, including hidden workflow/config files.
 - [ ] Stage 0: reconcile README, master requirements, traceability, status and roadmap against actual main.

@@ -6,7 +6,7 @@ verification remain in URI and are therefore model-provider independent.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import json
 from enum import Enum
 from threading import RLock
@@ -80,6 +80,34 @@ class AgentSpec:
             raise ValueError("max_concurrent_tasks must be a positive integer")
 
 
+class TaskCancelled(RuntimeError):
+    """Raised when a running specialist observes a persisted cancellation request."""
+
+
+class TaskCancellationToken:
+    """Cooperative cancellation handle backed by the durable task record."""
+
+    def __init__(self, store: SQLiteAgentStore, task_run_id: str) -> None:
+        if not isinstance(store, SQLiteAgentStore):
+            raise TypeError("store must be an SQLiteAgentStore")
+        if not isinstance(task_run_id, str) or not task_run_id.strip():
+            raise ValueError("task_run_id must be a non-empty string")
+        self._store = store
+        self.task_run_id = task_run_id
+
+    @property
+    def is_cancelled(self) -> bool:
+        try:
+            task = self._store.get_task_run(self.task_run_id)
+        except KeyError as exc:
+            raise TaskCancelled("task record disappeared; stopping execution") from exc
+        return task["state"] == "cancelled" or task["cancellation_requested"]
+
+    def raise_if_cancelled(self) -> None:
+        if self.is_cancelled:
+            raise TaskCancelled("task cancellation requested")
+
+
 @dataclass(frozen=True, slots=True)
 class AgentTask:
     goal: str
@@ -88,6 +116,7 @@ class AgentTask:
     context: tuple[tuple[str, str], ...] = ()
     task_id: str | None = None
     depends_on: tuple[str, ...] = ()
+    cancellation_token: TaskCancellationToken | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.goal, str) or not self.goal.strip():
@@ -96,6 +125,8 @@ class AgentTask:
             raise ValueError("task capability must be a non-empty string")
         if not isinstance(self.action_class, ActionClass):
             raise TypeError("action_class must be an ActionClass")
+        if self.cancellation_token is not None and not isinstance(self.cancellation_token, TaskCancellationToken):
+            raise TypeError("cancellation_token must be a TaskCancellationToken or None")
         object.__setattr__(self, "goal", self.goal.strip())
         object.__setattr__(self, "capability", self.capability.strip())
         if self.task_id is not None and (not isinstance(self.task_id, str) or not self.task_id.strip()):
@@ -448,8 +479,16 @@ class HeadAgent:
             try:
                 if record.executor is None:
                     raise RuntimeError("agent executor is not bound; restore the agent first")
-                output = record.executor(task)
-                if self.verifier is not None and not self.verifier(task, output):
+                execution_task = task
+                cancellation_token = None
+                if task_run_id is not None:
+                    cancellation_token = TaskCancellationToken(self.registry.store, task_run_id)
+                    execution_task = replace(task, cancellation_token=cancellation_token)
+                    cancellation_token.raise_if_cancelled()
+                output = record.executor(execution_task)
+                if cancellation_token is not None:
+                    cancellation_token.raise_if_cancelled()
+                if self.verifier is not None and not self.verifier(execution_task, output):
                     raise ValueError("task output failed verification")
                 persist("succeeded", "running", agent_id=record.agent_id, output=output)
                 self.registry.record_task(record.agent_id, success=True, task_goal=task.goal)
@@ -458,16 +497,20 @@ class HeadAgent:
                 self.audit_log.append(("task_verified", record.agent_id, task.goal))
                 self.registry.set_state(record.agent_id, AgentState.READY)
             except Exception as exc:
-                error = str(exc)[:12000]
+                cancelled = isinstance(exc, TaskCancelled)
+                error = ("task cancelled" if cancelled else str(exc))[:12000]
                 if task_run_id is not None:
                     current = self.registry.store.get_task_run(task_run_id)
                     if current["state"] == "running":
-                        persist("failed", "running", agent_id=record.agent_id, error=error)
-                self.registry.record_task(record.agent_id, success=False, task_goal=task.goal, error=error)
-                self.registry.set_state(record.agent_id, AgentState.FAILED)
+                        persist("cancelled" if cancelled else "failed", "running",
+                                agent_id=record.agent_id, error=error)
+                if not cancelled:
+                    self.registry.record_task(record.agent_id, success=False, task_goal=task.goal, error=error)
+                self.registry.set_state(record.agent_id, AgentState.READY if cancelled else AgentState.FAILED)
                 results.append(AgentResult(record.agent_id, task.goal, False, error=error,
                     task_run_id=task_run_id, run_id=run_id))
-                self.audit_log.append(("task_failed", record.agent_id, task.goal))
+                self.audit_log.append(("task_cancelled" if cancelled else "task_failed",
+                                       record.agent_id, task.goal))
             if task.task_id is not None:
                 outcomes[task.task_id] = bool(results[-1].success)
         return tuple(results)

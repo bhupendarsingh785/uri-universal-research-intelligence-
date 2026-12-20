@@ -16,6 +16,7 @@ from .discovery import (
 from .source_policy import SourceAction, ReviewDecision, SourcePolicyRecord, SourcePolicyRegistry
 from .rate_limit import SQLiteRateLimiter
 from .discovery_gateway import DiscoveryGateway, create_policy_enforced_discovery
+from .agents import (ActionClass, AgentFactory, AgentRecord, AgentRegistry, AgentResult, AgentSpec, AgentState, AgentTask, ApprovalRequired, Capability, HeadAgent)
 
 __all__ = [
     "EvidenceRecord",
@@ -53,4 +54,15 @@ __all__ = [
     "SQLiteRateLimiter",
     "DiscoveryGateway",
     "create_policy_enforced_discovery",
+    "ActionClass",
+    "AgentFactory",
+    "AgentRecord",
+    "AgentRegistry",
+    "AgentResult",
+    "AgentSpec",
+    "AgentState",
+    "AgentTask",
+    "ApprovalRequired",
+    "Capability",
+    "HeadAgent",
 ]

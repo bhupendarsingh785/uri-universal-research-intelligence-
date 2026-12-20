@@ -1,25 +1,20 @@
-"""Bounded, dependency-aware parallel execution for the URI Head Agent.
-
-This opt-in executor keeps the existing sequential HeadAgent API stable while
-adding a thread-based scheduler for independent tasks. Durable task records are
-created before dispatch; dependencies are released only after verified success.
-"""
+"""Bounded, dependency-aware parallel execution for the URI Head Agent."""
 from __future__ import annotations
 
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import replace
-from threading import RLock
+from threading import Condition, RLock
 from typing import Any
 from uuid import uuid4
 
 from .agents import (
-    ActionClass, AgentRecord, AgentResult, AgentState, AgentTask,
-    ApprovalRequired, TaskCancellationToken, TaskCancelled,
+    AgentRecord, AgentResult, AgentState, AgentTask,
+    TaskCancellationToken, TaskCancelled,
 )
 
 
 class ParallelHeadAgent:
-    """Execute a HeadAgent plan with bounded concurrency and durable task states."""
+    """Opt-in thread scheduler; existing sequential HeadAgent behavior is unchanged."""
 
     def __init__(self, head_agent: Any, *, max_workers: int = 4) -> None:
         from .agents import HeadAgent
@@ -30,33 +25,43 @@ class ParallelHeadAgent:
         self.head_agent = head_agent
         self.max_workers = max_workers
         self._lock = RLock()
+        self._condition = Condition(self._lock)
         self._active: dict[str, int] = {}
+        self._failed_agents: set[str] = set()
 
     def _reserve_agent(self, capability: str) -> AgentRecord | None:
         registry = self.head_agent.registry
-        with self._lock:
-            candidates = []
-            for agent_id, _, state, _, _ in registry.snapshot():
-                record = registry.get(agent_id)
-                if state not in {AgentState.READY.value, AgentState.RUNNING.value}:
-                    continue
-                if record.executor is None:
-                    continue
-                if not any(c.casefold() == capability.casefold() for c in record.spec.capabilities):
-                    continue
-                active = self._active.get(agent_id, 0)
-                if active < record.spec.max_concurrent_tasks:
+        with self._condition:
+            while True:
+                candidates = []
+                temporarily_busy = False
+                for agent_id, _, state, _, _ in registry.snapshot():
+                    record = registry.get(agent_id)
+                    if state not in {AgentState.READY.value, AgentState.RUNNING.value}:
+                        continue
+                    if record.executor is None or agent_id in self._failed_agents:
+                        continue
+                    if not any(c.casefold() == capability.casefold() for c in record.spec.capabilities):
+                        continue
+                    active = self._active.get(agent_id, 0)
+                    if active >= record.spec.max_concurrent_tasks:
+                        temporarily_busy = True
+                        continue
                     candidates.append((active, record.spec.name.casefold(), record))
-            if not candidates:
-                return None
-            _, _, selected = min(candidates, key=lambda item: (item[0], item[1]))
-            self._active[selected.agent_id] = self._active.get(selected.agent_id, 0) + 1
-            registry.set_state(selected.agent_id, AgentState.RUNNING)
-            return selected
+                if candidates:
+                    _, _, selected = min(candidates, key=lambda item: (item[0], item[1]))
+                    self._active[selected.agent_id] = self._active.get(selected.agent_id, 0) + 1
+                    registry.set_state(selected.agent_id, AgentState.RUNNING)
+                    return selected
+                if not temporarily_busy:
+                    return None
+                self._condition.wait()
 
     def _release_agent(self, record: AgentRecord, *, failed: bool = False) -> None:
         registry = self.head_agent.registry
-        with self._lock:
+        with self._condition:
+            if failed:
+                self._failed_agents.add(record.agent_id)
             remaining = max(0, self._active.get(record.agent_id, 1) - 1)
             if remaining:
                 self._active[record.agent_id] = remaining
@@ -64,7 +69,11 @@ class ParallelHeadAgent:
                     registry.set_state(record.agent_id, AgentState.FAILED)
             else:
                 self._active.pop(record.agent_id, None)
-                registry.set_state(record.agent_id, AgentState.FAILED if failed else AgentState.READY)
+                registry.set_state(
+                    record.agent_id,
+                    AgentState.FAILED if record.agent_id in self._failed_agents else AgentState.READY,
+                )
+            self._condition.notify_all()
 
     def execute(self, goal: str) -> tuple[AgentResult, ...]:
         head = self.head_agent
@@ -102,7 +111,7 @@ class ParallelHeadAgent:
         pending = set(task_by_key)
         running: dict[Future[AgentResult], str] = {}
 
-        def complete_without_worker(key: str, state: str, error: str) -> None:
+        def finish_pending(key: str, state: str, error: str) -> None:
             task = task_by_key[key]
             task_run_id = records[key]["task_run_id"] if key in records else None
             if store is not None and task_run_id:
@@ -123,57 +132,76 @@ class ParallelHeadAgent:
             if task.action_class in head._APPROVAL_CLASSES:
                 if head.approval_callback is None or not head.approval_callback(task):
                     persist("blocked", "pending", error="explicit approval was not granted")
-                    raise ApprovalRequired(f"approval required for {task.action_class.value}")
-            record = self._reserve_agent(task.capability)
-            if record is None and head.agent_creator is not None:
-                with self._lock:
-                    created = head.agent_creator(task.goal, task.capability)
-                if isinstance(created, AgentRecord) and any(
-                    item.casefold() == task.capability.casefold() for item in created.spec.capabilities
-                ):
-                    record = self._reserve_agent(task.capability)
-            if record is None:
-                persist("failed", "pending", error="no ready specialist")
-                return AgentResult("", task.goal, False, error="no ready specialist",
-                                   task_run_id=task_run_id, run_id=run_id)
-            failed = False
+                    return AgentResult("", task.goal, False, error="explicit approval was not granted",
+                                       task_run_id=task_run_id, run_id=run_id)
             try:
-                persist("running", "pending", agent_id=record.agent_id)
-                head.audit_log.append(("task_started", record.agent_id, task.goal))
-                head.registry.audit("task_started", record.agent_id, task.goal)
-                execution_task = task
-                token = None
-                if store is not None and task_run_id:
-                    token = TaskCancellationToken(store, task_run_id)
-                    execution_task = replace(task, cancellation_token=token)
-                    token.raise_if_cancelled()
-                output = record.executor(execution_task)
-                if token is not None:
-                    token.raise_if_cancelled()
-                if head.verifier is not None and not head.verifier(execution_task, output):
-                    raise ValueError("task output failed verification")
-                persist("succeeded", "running", agent_id=record.agent_id, output=output)
-                head.registry.record_task(record.agent_id, success=True, task_goal=task.goal)
-                head.audit_log.append(("task_verified", record.agent_id, task.goal))
-                return AgentResult(record.agent_id, task.goal, True, output=output,
-                                   task_run_id=task_run_id, run_id=run_id)
+                record = self._reserve_agent(task.capability)
+                if record is None and head.agent_creator is not None:
+                    try:
+                        with self._lock:
+                            created = head.agent_creator(task.goal, task.capability)
+                        if isinstance(created, AgentRecord) and any(
+                            item.casefold() == task.capability.casefold()
+                            for item in created.spec.capabilities
+                        ):
+                            record = self._reserve_agent(task.capability)
+                    except Exception as exc:
+                        persist("failed", "pending", error=f"specialist creation failed: {type(exc).__name__}")
+                        return AgentResult("", task.goal, False,
+                            error=f"specialist creation failed: {type(exc).__name__}",
+                            task_run_id=task_run_id, run_id=run_id)
+                if record is None:
+                    persist("failed", "pending", error="no ready specialist")
+                    return AgentResult("", task.goal, False, error="no ready specialist",
+                                       task_run_id=task_run_id, run_id=run_id)
+
+                failed = False
+                try:
+                    persist("running", "pending", agent_id=record.agent_id)
+                    head.audit_log.append(("task_started", record.agent_id, task.goal))
+                    head.registry.audit("task_started", record.agent_id, task.goal)
+                    execution_task = task
+                    token = None
+                    if store is not None and task_run_id:
+                        token = TaskCancellationToken(store, task_run_id)
+                        execution_task = replace(task, cancellation_token=token)
+                        token.raise_if_cancelled()
+                    output = record.executor(execution_task)
+                    if token is not None:
+                        token.raise_if_cancelled()
+                    if head.verifier is not None and not head.verifier(execution_task, output):
+                        raise ValueError("task output failed verification")
+                    persist("succeeded", "running", agent_id=record.agent_id, output=output)
+                    head.registry.record_task(record.agent_id, success=True, task_goal=task.goal)
+                    head.audit_log.append(("task_verified", record.agent_id, task.goal))
+                    return AgentResult(record.agent_id, task.goal, True, output=output,
+                                       task_run_id=task_run_id, run_id=run_id)
+                except Exception as exc:
+                    cancelled = isinstance(exc, TaskCancelled)
+                    failed = not cancelled
+                    error = "task cancelled" if cancelled else str(exc)[:12000]
+                    if store is not None and task_run_id:
+                        current = store.get_task_run(task_run_id)
+                        if current["state"] == "running":
+                            persist("cancelled" if cancelled else "failed", "running",
+                                    agent_id=record.agent_id, error=error)
+                    if not cancelled:
+                        head.registry.record_task(record.agent_id, success=False,
+                                                  task_goal=task.goal, error=error)
+                    head.audit_log.append(("task_cancelled" if cancelled else "task_failed",
+                                           record.agent_id, task.goal))
+                    return AgentResult(record.agent_id, task.goal, False, error=error,
+                                       task_run_id=task_run_id, run_id=run_id)
+                finally:
+                    self._release_agent(record, failed=failed)
             except Exception as exc:
-                cancelled = isinstance(exc, TaskCancelled)
-                failed = not cancelled
-                error = "task cancelled" if cancelled else str(exc)[:12000]
+                error = str(exc)[:12000]
                 if store is not None and task_run_id:
                     current = store.get_task_run(task_run_id)
-                    if current["state"] == "running":
-                        persist("cancelled" if cancelled else "failed", "running",
-                                agent_id=record.agent_id, error=error)
-                if not cancelled:
-                    head.registry.record_task(record.agent_id, success=False, task_goal=task.goal, error=error)
-                head.audit_log.append(("task_cancelled" if cancelled else "task_failed",
-                                       record.agent_id, task.goal))
-                return AgentResult(record.agent_id, task.goal, False, error=error,
+                    if current["state"] == "pending":
+                        persist("failed", "pending", error=error)
+                return AgentResult("", task.goal, False, error=error,
                                    task_run_id=task_run_id, run_id=run_id)
-            finally:
-                self._release_agent(record, failed=failed)
 
         with ThreadPoolExecutor(max_workers=self.max_workers, thread_name_prefix="uri-agent") as pool:
             while pending or running:
@@ -182,8 +210,7 @@ class ParallelHeadAgent:
                     task = task_by_key[key]
                     failed_dependencies = [dep for dep in task.depends_on if dep in outcomes and not outcomes[dep]]
                     if failed_dependencies:
-                        complete_without_worker(key, "blocked",
-                            "dependency failed: " + ", ".join(failed_dependencies))
+                        finish_pending(key, "blocked", "dependency failed: " + ", ".join(failed_dependencies))
                         progressed = True
                     elif all(outcomes.get(dep) is True for dep in task.depends_on):
                         if len(running) >= self.max_workers:
@@ -200,6 +227,6 @@ class ParallelHeadAgent:
                         outcomes[key] = result.success
                 elif pending and not progressed and not running:
                     for key in tuple(pending):
-                        complete_without_worker(key, "blocked", "scheduler could not satisfy dependencies")
+                        finish_pending(key, "blocked", "scheduler could not satisfy dependencies")
 
         return tuple(results[key] for key in task_by_key)

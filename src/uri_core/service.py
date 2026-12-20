@@ -19,6 +19,13 @@ class EvidenceRegistry:
         record_id, inserted = self.store.add(record)
         return {"record_id": record_id, "inserted": inserted}
 
+    def ingest_version(self, record: EvidenceRecord) -> dict[str, int | bool]:
+        """Explicitly append a revision for an existing evidence URL."""
+        return self.store.add_version(record)
+
+    def versions(self, record_id: int):
+        return self.store.get_versions(record_id)
+
     def ingest_research_results(self, results) -> dict:
         """Persist every topic/source outcome and successful fetched text.
 

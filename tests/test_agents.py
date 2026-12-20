@@ -98,3 +98,53 @@ def test_planner_budget_and_output_contract_are_enforced():
     ]
     with pytest.raises(ValueError, match="max_tasks_per_run"):
         head.execute("too many")
+
+
+def test_head_agent_orders_tasks_by_dependencies():
+    registry = AgentRegistry()
+    factory = AgentFactory(registry, lambda spec: lambda task: task.task_id)
+    head = HeadAgent(
+        registry=registry, factory=factory,
+        planner=lambda goal: [
+            AgentTask("second", "work", task_id="second", depends_on=("first",)),
+            AgentTask("first", "work", task_id="first"),
+        ],
+    )
+    head.create_specialist(AgentSpec("Worker", "Execute work", ("work",)))
+    results = head.execute("run graph")
+    assert [item.output for item in results] == ["first", "second"]
+
+
+def test_head_agent_rejects_cyclic_or_missing_dependencies():
+    head, _ = make_head()
+    head.planner = lambda goal: [
+        AgentTask("a", "x", task_id="a", depends_on=("b",)),
+        AgentTask("b", "x", task_id="b", depends_on=("a",)),
+    ]
+    with pytest.raises(ValueError, match="cycle"):
+        head.execute("cycle")
+    head.planner = lambda goal: [
+        AgentTask("a", "x", task_id="a", depends_on=("missing",)),
+    ]
+    with pytest.raises(ValueError, match="unknown task dependencies"):
+        head.execute("missing dependency")
+
+
+def test_failed_dependency_prevents_dependent_agent_execution():
+    registry = AgentRegistry()
+    calls = []
+    factory = AgentFactory(registry, lambda spec: lambda task: (
+        calls.append(task.task_id) or task.task_id != "first"
+    ))
+    head = HeadAgent(
+        registry=registry, factory=factory,
+        planner=lambda goal: [
+            AgentTask("first", "work", task_id="first"),
+            AgentTask("second", "work", task_id="second", depends_on=("first",)),
+        ],
+    )
+    head.create_specialist(AgentSpec("Worker", "Execute work", ("work",)))
+    results = head.execute("run dependent tasks")
+    assert calls == ["first"]
+    assert results[0].success is False
+    assert "dependency failed" in results[1].error

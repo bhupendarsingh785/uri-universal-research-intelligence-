@@ -119,11 +119,11 @@ Connectors are separate adapters implementing a common contract. Each adapter de
 | Preprints | arXiv | Atom metadata and abstract | PDF only after terms and parser policy |
 | Life sciences | Europe PMC | Search metadata, identifiers, abstract, OA/license fields | Full-text XML only for verified permitted items |
 | Scholarly graph | OpenAlex | Works/authors/institutions/topics and citation links | Cursor pagination, API-key budget, cache, snapshots |
-| Biomedical index | PubMed E-utilities | Search/fetch metadata, IDs, abstracts | NCBI usage policies, API key/email, citation links |
+| Biomedical index | PubMed E-utilities | Search/fetch metadata, IDs, abstracts | NCBI usage policies, registered tool identity/contact, API key/email, citation links; current guidance is 3 requests/sec without a key and 10/sec with a key by default |
 | Physics data | HEPData | Record metadata, tables, YAML/JSON/CSV/ROOT where offered | Schema validation, version and DOI snapshots |
 | Physics literature/data | CERN Open Data / INSPIRE | Catalogue and record metadata | Large files only with checksums, quotas and licenses |
 | Standards/constants | NIST/CODATA | Versioned constants and reference data | Preserve release/version and units/uncertainty |
-| Astronomy | NASA ADS / MAST / Gaia archives | Catalog metadata and query results | Bulk products only with explicit quota and archive rules |
+| Astronomy | NASA ADS / MAST / Gaia archives | Catalog metadata and query results | MAST has distinct public/protected-data authorization paths; bulk products only with explicit quota and archive rules |
 | Materials science | Materials Project | API-backed materials metadata/structures | API key management, rate policy, format validation |
 | General datasets | Hugging Face / Zenodo / Dataverse / institutional repositories | Dataset metadata, version, license and files manifest | Download only after per-file rights and checksum checks |
 | Software | GitHub / package registries | Repository/package metadata, releases, license files | Source acquisition and execution in sandbox only |
@@ -139,7 +139,7 @@ Connectors are separate adapters implementing a common contract. Each adapter de
 - Materials Project API getting started: https://docs.materialsproject.org/downloading-data/using-the-api/getting-started
 - OWASP SSRF Prevention Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
 
-Connector policies must be rechecked against current primary documentation before implementation. API limits and terms change; do not hard-code a rate limit based on an old article.
+**Research findings that affect implementation:** OpenAlex changed its authentication and rate-budget model in 2026: the old polite-pool guidance is obsolete, and cursor paging beyond the first page requires a free API key. NCBI documents a 3 requests/second default without an API key and 10 requests/second with a key by default, plus registered software identity/contact expectations for blocked clients. NASA's general API key defaults are 1,000 requests/hour but service-specific limits can differ. MAST public and protected data have different authorization requirements. These are connector configuration inputs, not global URI defaults.\n\nConnector policies must be rechecked against current primary documentation before implementation. API limits and terms change; do not hard-code a rate limit based on an old article.
 
 ## 6. Data model and storage plan
 

@@ -31,6 +31,7 @@ from .parallel import ParallelHeadAgent
 from .run_status import TaskRunSummary, summarize_task_run
 from .worker_queue import LeaseLost, PersistentWorker, SQLiteWorkerQueue, WorkerLease
 from .model_router import ModelRoute, ModelRouter, ModelRoutingError
+from .semantic_verifier import SemanticAssessment, SemanticClaimVerifier
 
 __all__ = [
     "EvidenceRecord", "EvidenceStatus", "EvidenceRegistry",
@@ -57,4 +58,5 @@ __all__ = [
     "tokenize", "ParallelHeadAgent", "TaskRunSummary", "summarize_task_run",
     "LeaseLost", "PersistentWorker", "SQLiteWorkerQueue", "WorkerLease",
     "ModelRoute", "ModelRouter", "ModelRoutingError",
+    "SemanticAssessment", "SemanticClaimVerifier",
 ]

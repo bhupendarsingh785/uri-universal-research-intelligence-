@@ -545,8 +545,8 @@ This addendum supersedes the stale snapshot metadata at the top of this document
 
 ### Remaining in this task-engine phase
 
-- **Not yet integrated:** HeadAgent does not yet create/update these task records during its own execution.
-- Running-task cancellation is only a persisted request; executors do not yet receive a cooperative cancellation token.
+- **HeadAgent integration now added:** every execution run persists task records before work starts, transitions them through running/succeeded/failed/blocked, and returns run/task record IDs in AgentResult. Regression tests cover success, missing specialist failure, dependency blocking and approval denial. Exact-head CI remains pending.
+- Running-task cancellation is still a persisted request; executors do not yet receive a cooperative cancellation token.
 - Task dependencies are persisted, but restartable DAG scheduling and parallel workers are not implemented.
 - The retry budget is recorded/enforced by the store; no automatic retry policy is enabled.
 - Cross-process worker leases, heartbeats, stale-worker fencing and distributed locking are not implemented.

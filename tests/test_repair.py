@@ -57,7 +57,7 @@ def test_approval_denial_never_promotes(tmp_path):
 def test_promotion_failure_invokes_rollback(tmp_path):
     base,candidate=workspaces(tmp_path); fake=FakeSandbox(); rollbacks=[]
     def promote(*args): raise RuntimeError("deploy failed")
-    result=pipeline(fake,promote=promote,rollback=lambda *args:rollbacks.append(args)).run(
+    result=pipeline(fake,promote=promote,rollback=lambda *args:(rollbacks.append(args) or True)).run(
         candidate_id="rollback",base_workspace=base,candidate_workspace=candidate,
         checkpoint_root=tmp_path/"cp",commands=(("pytest",),))
     assert result.state=="rolled_back" and len(rollbacks)==1

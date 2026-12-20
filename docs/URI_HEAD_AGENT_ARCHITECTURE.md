@@ -41,7 +41,7 @@ There is no fixed domain allow-list. A specialist can declare a new capability s
 - Immutable `AgentSpec` and `AgentTask` contracts.
 - Thread-safe in-memory `AgentRegistry`.
 - Extensible `AgentFactory` with injected executor builder.
-- `HeadAgent` planner/delegation/verification flow.
+- `HeadAgent` planner/delegation/verification flow with dependency-aware task ordering, missing-dependency/cycle rejection, and failed-dependency propagation.
 - Generic capability strings (no closed domain list).
 - Approval gate for system mutation, destructive and external side-effect actions.
 - Task outcome and audit records; failed agents transition to FAILED.
@@ -52,7 +52,7 @@ The planner and executor are injected interfaces. This slice does **not** includ
 
 - Extend the current SQLite schema migration lifecycle with backups, restore drills, and multi-process concurrency tests.
 - Add model-router adapter with structured outputs, budgets, timeouts, cancellation and fallback.
-- Add task DAG, dependency resolution, bounded parallel scheduling, retries and idempotency.
+- Add bounded parallel scheduling, cancellation, durable run checkpoints, retries and idempotency; the initial dependency-aware sequential DAG execution is now implemented.
 - Add scoped, expiring credentials and universal source-policy/network gateway integration for tool handlers.
 - Add sandboxed code generation, static analysis, tests, fuzzing and reproducible builds.
 - Add health telemetry, anomaly detection, incident state, backup/restore and recovery drills.

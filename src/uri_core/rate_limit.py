@@ -43,6 +43,8 @@ class SQLiteRateLimiter:
         if isinstance(busy_timeout, bool) or not isinstance(busy_timeout, (int, float)) or busy_timeout <= 0:
             raise ValueError("busy_timeout must be positive")
         self.database = str(database)
+        if self.database == ":memory:":
+            raise ValueError("a file-backed SQLite database is required for shared scheduling")
         self.intervals = validated
         self._clock = clock
         self._sleep = sleeper

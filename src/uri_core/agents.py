@@ -284,6 +284,7 @@ class HeadAgent:
         planner: Planner,
         approval_callback: Callable[[AgentTask], bool] | None = None,
         verifier: Callable[[AgentTask, object], bool] | None = None,
+        agent_creator: Callable[[str, str], AgentRecord] | None = None,
         max_tasks_per_run: int = 64,
     ) -> None:
         if not isinstance(registry, AgentRegistry) or not isinstance(factory, AgentFactory):
@@ -296,6 +297,8 @@ class HeadAgent:
             raise TypeError("approval_callback must be callable or None")
         if verifier is not None and not callable(verifier):
             raise TypeError("verifier must be callable or None")
+        if agent_creator is not None and not callable(agent_creator):
+            raise TypeError("agent_creator must be callable or None")
         if isinstance(max_tasks_per_run, bool) or not isinstance(max_tasks_per_run, int) or max_tasks_per_run < 1:
             raise ValueError("max_tasks_per_run must be a positive integer")
         self.registry = registry
@@ -303,6 +306,7 @@ class HeadAgent:
         self.planner = planner
         self.approval_callback = approval_callback
         self.verifier = verifier
+        self.agent_creator = agent_creator
         self.max_tasks_per_run = max_tasks_per_run
         self.audit_log: list[tuple[str, str, str]] = []
 
@@ -365,9 +369,29 @@ class HeadAgent:
                     self.audit_log.append(("approval_denied", task.capability, task.goal))
                     raise ApprovalRequired(f"approval required for {task.action_class.value}")
             candidates = self.registry.find_capable(task.capability)
+            if not candidates and self.agent_creator is not None:
+                try:
+                    created = self.agent_creator(task.goal, task.capability)
+                    if not isinstance(created, AgentRecord) or not any(
+                        capability.casefold() == task.capability.casefold()
+                        for capability in created.spec.capabilities
+                    ):
+                        raise ValueError("agent creator did not return a matching specialist")
+                    self.audit_log.append(("agent_auto_created", created.agent_id, task.capability))
+                    self.registry.audit("agent_auto_created", created.agent_id, task.capability)
+                except Exception as exc:
+                    self.audit_log.append(("agent_creation_failed", task.capability, type(exc).__name__))
+                    results.append(AgentResult("", task.goal, False,
+                        error=f"specialist creation failed: {type(exc).__name__}"))
+                    if task.task_id is not None:
+                        outcomes[task.task_id] = False
+                    continue
+                candidates = self.registry.find_capable(task.capability)
             if not candidates:
                 self.audit_log.append(("agent_missing", task.capability, task.goal))
                 results.append(AgentResult("", task.goal, False, error="no ready specialist"))
+                if task.task_id is not None:
+                    outcomes[task.task_id] = False
                 continue
             record = candidates[0]
             self.registry.set_state(record.agent_id, AgentState.RUNNING)

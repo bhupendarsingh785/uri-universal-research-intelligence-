@@ -82,3 +82,28 @@ The sole inspected workflow installs `.[dev]` and runs `python -m pytest` on Pyt
 ## Audit completion state
 
 **Stage 0: In progress.** The inventory and first source/test review are complete enough to identify the above gaps, but full line-by-line semantic review, public API contract mapping, all requirement-ID mapping, schema migration analysis, workflow/dependency security review, and end-to-end acceptance design remain open. No claim is made that all code has been proven correct.
+
+
+## Addendum — 2026-12-20 follow-up verification
+
+### Language & Technology Creation Workbench
+- Added target specification `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md`.
+- Added REQ-LANG-001..014 to `docs/MASTER_REQUIREMENTS.md` and a traceability row in `docs/REQUIREMENT_TRACEABILITY.md`.
+- Linked the workstream from README and the master execution control plan.
+- The latest audited branch tree still has no compiler, interpreter, parser-generator or language-runtime implementation. This is a specification/requirements addition, not a working capability.
+
+### Latest PR #4 head CI
+- Branch: `uri/master-execution-control-plan`
+- Exact head: `3669d894b284613a7a2b8e29242878c948f9d323`
+- GitHub Actions run #163 completed successfully on Python 3.11, 3.12 and 3.13.
+- This branch's currently active workflow only installs the package/dev dependencies and runs pytest. It does not include the enhanced compileall, pip check and wheel-build gates described in PR #6.
+- Run #163 verifies this documentation branch's current CI workflow; it does not verify unimplemented product capabilities or complete platform acceptance.
+
+### Open change sets (not merged)
+- PR #4: master execution plan and additive language-workbench specification; open draft.
+- PR #5: discovery redirect hardening; open draft; its security scope remains limited to refusing implicit redirects.
+- PR #6: CI hardening; open draft; run #156 (push) and #157 (pull_request) passed Python 3.11/3.12/3.13 with compileall, pip check, 189 pytest cases and wheel build.
+- No PR was merged during this follow-up. Main branch remains the previous merged baseline until the owner explicitly approves integration.
+
+### Confirmed engineering caution
+The current source still has an `EvidenceRecord` frozen dataclass containing a mutable metadata dictionary; the SQLite store serializes that mapping directly. A safe deep-immutability change needs a compatible JSON thaw/serialization contract and dedicated nested-mutation tests. It is retained as an open finding rather than changed without a complete regression review.

@@ -410,7 +410,7 @@ class HeadAgent:
                 task_records[stable_task_id] = self.registry.store.create_task_run(
                     run_id=run_id, task_id=stable_task_id, goal=task.goal,
                     capability=task.capability, action_class=task.action_class.value,
-                    dependencies=task.depends_on, max_attempts=3,
+                    dependencies=task.depends_on, context=task.context, max_attempts=3,
                 )
 
         results: list[AgentResult] = []
@@ -514,6 +514,97 @@ class HeadAgent:
             if task.task_id is not None:
                 outcomes[task.task_id] = bool(results[-1].success)
         return tuple(results)
+
+    def resume_task(self, task_run_id: str) -> AgentResult:
+        """Explicitly resume one persisted safe task after validating its dependencies."""
+        if self.registry.store is None:
+            raise RuntimeError("task resume requires a durable SQLiteAgentStore")
+        current = self.registry.store.get_task_run(task_run_id)
+        action_class = ActionClass(current["action_class"])
+        if action_class in self._APPROVAL_CLASSES:
+            raise ApprovalRequired(f"recovery approval required for {action_class.value}")
+        queued = self.registry.store.resume_task_run(task_run_id)
+
+        prior_tasks = self.registry.store.list_task_runs(run_id=queued["run_id"], limit=1000)
+        by_task_id = {item["task_id"]: item for item in prior_tasks if item["task_id"] is not None}
+        incomplete = [
+            dependency for dependency in queued["dependencies"]
+            if dependency not in by_task_id or by_task_id[dependency]["state"] != "succeeded"
+        ]
+        if incomplete:
+            error = "dependencies are not yet successful: " + ", ".join(incomplete)
+            self.registry.store.transition_task_run(
+                task_run_id, state="blocked", expected_state="pending", error=error
+            )
+            return AgentResult("", queued["goal"], False, error=error,
+                               task_run_id=task_run_id, run_id=queued["run_id"])
+
+        candidates = self.registry.find_capable(queued["capability"])
+        if not candidates and self.agent_creator is not None:
+            try:
+                created = self.agent_creator(queued["goal"], queued["capability"])
+                if not isinstance(created, AgentRecord) or not any(
+                    item.casefold() == queued["capability"].casefold()
+                    for item in created.spec.capabilities
+                ):
+                    raise ValueError("agent creator did not return a matching specialist")
+            except Exception as exc:
+                error = f"specialist creation failed: {type(exc).__name__}"
+                self.registry.store.transition_task_run(
+                    task_run_id, state="failed", expected_state="pending", error=error
+                )
+                return AgentResult("", queued["goal"], False, error=error,
+                                   task_run_id=task_run_id, run_id=queued["run_id"])
+            candidates = self.registry.find_capable(queued["capability"])
+        if not candidates:
+            error = "no ready specialist for task recovery"
+            self.registry.store.transition_task_run(
+                task_run_id, state="failed", expected_state="pending", error=error
+            )
+            return AgentResult("", queued["goal"], False, error=error,
+                               task_run_id=task_run_id, run_id=queued["run_id"])
+
+        record = candidates[0]
+        self.registry.store.transition_task_run(
+            task_run_id, state="running", expected_state="pending", agent_id=record.agent_id
+        )
+        self.registry.set_state(record.agent_id, AgentState.RUNNING)
+        task = AgentTask(
+            queued["goal"], queued["capability"], action_class=action_class,
+            context=queued["context"], task_id=queued["task_id"],
+            depends_on=queued["dependencies"],
+        )
+        token = TaskCancellationToken(self.registry.store, task_run_id)
+        task = replace(task, cancellation_token=token)
+        try:
+            if record.executor is None:
+                raise RuntimeError("agent executor is not bound; restore the agent first")
+            token.raise_if_cancelled()
+            output = record.executor(task)
+            token.raise_if_cancelled()
+            if self.verifier is not None and not self.verifier(task, output):
+                raise ValueError("task output failed verification")
+            self.registry.store.transition_task_run(
+                task_run_id, state="succeeded", expected_state="running",
+                agent_id=record.agent_id, output=output,
+            )
+            self.registry.record_task(record.agent_id, success=True, task_goal=task.goal)
+            self.registry.set_state(record.agent_id, AgentState.READY)
+            return AgentResult(record.agent_id, task.goal, True, output=output,
+                               task_run_id=task_run_id, run_id=queued["run_id"])
+        except Exception as exc:
+            cancelled = isinstance(exc, TaskCancelled)
+            error = "task cancelled" if cancelled else str(exc)[:12000]
+            state = "cancelled" if cancelled else "failed"
+            self.registry.store.transition_task_run(
+                task_run_id, state=state, expected_state="running",
+                agent_id=record.agent_id, error=error,
+            )
+            if not cancelled:
+                self.registry.record_task(record.agent_id, success=False, task_goal=task.goal, error=error)
+            self.registry.set_state(record.agent_id, AgentState.READY if cancelled else AgentState.FAILED)
+            return AgentResult(record.agent_id, task.goal, False, error=error,
+                               task_run_id=task_run_id, run_id=queued["run_id"])
 
     @staticmethod
     def _order_tasks(tasks: tuple[AgentTask, ...]) -> tuple[AgentTask, ...]:

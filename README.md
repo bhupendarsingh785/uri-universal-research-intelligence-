@@ -64,3 +64,8 @@ URI now includes an auditable source-policy registry (docs/SOURCE_POLICY_REGISTR
 ## Master execution and verification control
 
 The evidence-based repository audit snapshot (inventory, test-module counts, verified boundaries, CI evidence and open release blockers) is recorded in [`docs/URI_REPOSITORY_AUDIT_2026-12-20.md`](docs/URI_REPOSITORY_AUDIT_2026-12-20.md). The complete dependency-ordered execution controls are in [`docs/URI_MASTER_EXECUTION_CONTROL_PLAN.md`](docs/URI_MASTER_EXECUTION_CONTROL_PLAN.md). These documents describe current gaps; they do not claim the full target platform is implemented.
+
+
+## Language and technology creation
+
+URI's target scope includes a dedicated Language & Technology Creation Workbench for researching, designing, implementing and validating original programming languages, DSLs, compilers, interpreters, runtimes and domain-specific tools. Its engineering contract is documented in [URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md](docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md). This is a target specification only: the current audited source tree does not yet contain a compiler/language workbench, and no such capability is claimed as implemented.

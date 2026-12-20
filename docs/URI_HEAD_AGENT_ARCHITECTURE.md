@@ -93,3 +93,5 @@ The structured planner validates model output locally even if a provider claims 
 ## Versioned agent memory implementation update
 
 SQLite schema migration v2 adds append-only agent memory revisions with owner-agent scope, namespace/key, JSON value, provenance source, trust label, optional expiry, and tombstones. Recall is scoped to the requesting agent plus global records; one agent cannot read another agent's private memory. Untrusted records are excluded by default and can be inspected explicitly. Updates append a revision rather than overwriting history; forgetting appends a tombstone. Memory values are bounded to 64 KiB and must be finite JSON. This is a local persistence primitive, not encrypted multi-user memory or a complete URI-wide knowledge graph.
+
+The SQLite agent store also supports an atomic backup-to-file operation that runs `PRAGMA integrity_check` on the backup before publishing it, plus an integrity-check method. Automated scheduling, encryption-at-rest, off-site retention, restore drills and multi-node coordination remain deployment-level work.

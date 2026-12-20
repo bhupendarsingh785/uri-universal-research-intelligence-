@@ -101,8 +101,7 @@ def create_uri_system_runtime(
         }
 
     def health_report():
-        head.head.inspect_health(head.health)
-        report = head.health.run()
+        report = head.head.inspect_health(head.health)
         return {
             "status": report.status.value,
             "generated_at": report.generated_at.isoformat(),

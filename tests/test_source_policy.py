@@ -1,0 +1,88 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from uri_core.source_policy import (
+    ReviewDecision, SourceAction, SourcePolicyRecord, SourcePolicyRegistry,
+)
+
+NOW = datetime(2026, 12, 20, 12, tzinfo=timezone.utc)
+
+
+def record(**changes):
+    values = dict(
+        provider="Example Research", host="research.example",
+        terms_url="https://research.example/terms",
+        reviewed_at=NOW - timedelta(days=1), expires_at=NOW + timedelta(days=30),
+        reviewed_by="operator", decision=ReviewDecision.APPROVED,
+        allowed_actions=frozenset({SourceAction.METADATA}),
+        permission_basis="Reviewed provider terms; metadata discovery only.",
+        provider_license_claim="CC-BY (provider-reported)",
+        attribution_required=True,
+    )
+    values.update(changes)
+    return SourcePolicyRecord(**values)
+
+
+def test_registry_allows_only_explicit_scoped_review(tmp_path):
+    registry = SourcePolicyRegistry(tmp_path / "policy.sqlite")
+    policy_id = registry.add(record())
+    assert registry.evaluate(
+        url="https://research.example/article/1", action=SourceAction.METADATA, now=NOW
+    )["allowed"] is True
+    assert registry.evaluate(
+        url="https://research.example/article/1", action=SourceAction.FULL_TEXT, now=NOW
+    )["allowed"] is False
+    assert registry.evaluate(
+        url="https://research.example.evil.test/article", action=SourceAction.METADATA, now=NOW
+    )["allowed"] is False
+    assert registry.history(policy_id)[0]["event_type"] == "created"
+
+
+def test_provider_license_claim_alone_does_not_authorize_anything(tmp_path):
+    registry = SourcePolicyRegistry(tmp_path / "policy.sqlite")
+    registry.add(record(decision=ReviewDecision.DENIED))
+    result = registry.evaluate(
+        url="https://research.example/a", action=SourceAction.METADATA, now=NOW
+    )
+    assert result["allowed"] is False
+
+
+def test_expired_policy_fails_closed(tmp_path):
+    registry = SourcePolicyRegistry(tmp_path / "policy.sqlite")
+    registry.add(record(expires_at=NOW))
+    assert registry.evaluate(
+        url="https://research.example/a", action=SourceAction.METADATA, now=NOW
+    )["allowed"] is False
+
+
+def test_policy_revocation_is_immediate_and_audited(tmp_path):
+    registry = SourcePolicyRegistry(tmp_path / "policy.sqlite")
+    policy_id = registry.add(record())
+    registry.revoke(policy_id, reason="Terms changed", revoked_at=NOW)
+    assert registry.evaluate(
+        url="https://research.example/a", action=SourceAction.METADATA, now=NOW
+    )["allowed"] is False
+    assert [event["event_type"] for event in registry.history(policy_id)] == [
+        "created", "revoked"
+    ]
+
+
+@pytest.mark.parametrize("url", [
+    "http://research.example/a",
+    "https://user:pass@research.example/a",
+    "https://research.example.evil.test/a",
+])
+def test_invalid_url_or_host_does_not_authorize(tmp_path, url):
+    registry = SourcePolicyRegistry(tmp_path / "policy.sqlite")
+    registry.add(record())
+    assert registry.evaluate(
+        url=url, action=SourceAction.METADATA, now=NOW
+    )["allowed"] is False
+
+
+def test_policy_rejects_naive_timestamps_and_bad_action_types():
+    with pytest.raises(ValueError, match="timezone-aware"):
+        record(reviewed_at=datetime(2026, 12, 19))
+    with pytest.raises(TypeError, match="SourceAction"):
+        record(allowed_actions={"metadata"})

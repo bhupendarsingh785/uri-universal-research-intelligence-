@@ -84,3 +84,10 @@ SQLite evidence storage now records schema migration versions 1 and 2. Migration
 - Acquisition attempts append a new version only when the evidence fingerprint changes; all attempts remain separately recorded.
 
 This preserves original evidence and makes changes inspectable. It is not yet claim-level evidence versioning, a distributed event store, or a full provenance graph.
+
+
+## Claim-level evidence citations and verification — schema migration v3
+
+Migration v3 adds claims, claim-to-evidence-version links, verification decisions, and explicit claim-conflict records. A citation can point to an exact immutable evidence version and, when full text exists, a quote with exact character offsets; the quote is checked against the stored version before insertion. Claims distinguish facts, inferences, calculations, hypotheses and recommendations. Verification is a recorded reviewer/agent decision, not an automatic truth oracle: a claim cannot be marked verified without at least one supporting citation, and unresolved contradictory evidence or claim conflicts block verified status. Contradictions are preserved and mark affected claims conflicted.
+
+The current implementation provides claim records, citation provenance, exact quote spans, verification history, conflict links and bounded lexical claim search. It does not yet perform semantic entailment, source-independence analysis, statistical meta-analysis, vector/hybrid retrieval or automatic contradiction discovery. Those require separately evaluated model/reranking components and must not be inferred from a stored verification label.

@@ -206,3 +206,52 @@ def test_provider_rejects_invalid_timeout(timeout):
 def test_discovery_bounds_query_length():
     with pytest.raises(ValueError, match="500"):
         ArxivProvider().search("x" * 501)
+
+
+def test_discovery_isolates_malformed_json_and_http_errors():
+    class BadJson:
+        def search(self, query, limit=10):
+            raise ValueError("malformed payload")
+
+    class HttpFailure:
+        name = "http_failure"
+
+        def search(self, query, limit=10):
+            raise RuntimeError("HTTP response body must not escape")
+
+    class Working:
+        name = "working_after_failures"
+
+        def search(self, query, limit=10):
+            return ()
+
+    result = SourceDiscovery((BadJson(), HttpFailure(), Working())).search("research")
+    assert result["working_after_failures"] == ()
+    assert result["badjson_error"] == "ValueError"
+    assert result["http_failure_error"] == "RuntimeError"
+
+
+def test_arxiv_skips_entries_with_non_arxiv_identifier():
+    atom = b"""<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><id>https://example.org/not-arxiv</id><title>Untrusted</title></entry>
+      <entry><id>https://arxiv.org/abs/2601.00001</id><title>Valid</title></entry>
+    </feed>"""
+    provider = ArxivProvider(opener=lambda request, timeout: FakeResponse(atom))
+    records = provider.search("topic")
+    assert [record.title for record in records] == ["Valid"]
+
+
+def test_provider_rejects_non_success_http_status():
+    provider = ArxivProvider(
+        opener=lambda request, timeout: FakeResponse(b"{}", status=503)
+    )
+    with pytest.raises(RuntimeError, match="503"):
+        provider.search("topic")
+
+
+def test_provider_rejects_oversized_response():
+    provider = EuropePMCProvider(
+        opener=lambda request, timeout: FakeResponse(b"x" * 2_000_001)
+    )
+    with pytest.raises(ValueError, match="2 MB"):
+        provider.search("topic")

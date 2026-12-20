@@ -45,21 +45,40 @@ class EvidenceRegistry:
             retrieved_at = datetime.now(timezone.utc)
             evidence = None
             if acquisition.status.value == "success":
-                has_text = isinstance(acquisition.text, str) and bool(acquisition.text.strip())
+                raw_text = acquisition.text if isinstance(acquisition.text, str) else ""
+                extracted = None
+                if acquisition.content_type == "text/html" and raw_text:
+                    from .metadata import extract_html_page
+                    extracted = extract_html_page(raw_text, source_url)
+                    usable_text = extracted.text
+                else:
+                    usable_text = raw_text.strip()
+                has_text = bool(usable_text)
+                title = extracted.title if extracted and extracted.title else source_url
+                evidence_metadata = {
+                    "title_origin": "html_metadata" if extracted and extracted.title else "source_url_fallback",
+                    "topic": topic.strip(),
+                    "acquisition_status": acquisition.status.value,
+                    "http_status": acquisition.http_status,
+                    "content_type": acquisition.content_type,
+                    "bytes_received": acquisition.bytes_received,
+                }
+                if extracted:
+                    evidence_metadata.update({
+                        "canonical_url": extracted.canonical_url,
+                        "metadata_origin": "html_meta_tags",
+                    })
                 evidence = EvidenceRecord(
                     source_url=source_url,
-                    title=source_url,
+                    title=title,
                     retrieved_at=retrieved_at,
                     status=EvidenceStatus.FULL_TEXT if has_text else EvidenceStatus.METADATA_ONLY,
-                    content=acquisition.text if has_text else None,
-                    metadata={
-                        "title_origin": "source_url_fallback",
-                        "topic": topic.strip(),
-                        "acquisition_status": acquisition.status.value,
-                        "http_status": acquisition.http_status,
-                        "content_type": acquisition.content_type,
-                        "bytes_received": acquisition.bytes_received,
-                    },
+                    publisher=extracted.publisher if extracted else None,
+                    author=extracted.author if extracted else None,
+                    published_at=extracted.published_at if extracted else None,
+                    license_name=extracted.license_name if extracted else None,
+                    content=usable_text if has_text else None,
+                    metadata=evidence_metadata,
                 )
             saved.append(self.store.record_research_attempt(
                 topic=topic,

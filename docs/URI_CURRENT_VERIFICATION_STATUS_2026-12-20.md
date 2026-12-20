@@ -60,3 +60,23 @@ See [PRODUCTION_OPERATIONS_AND_RELEASE_GATES.md](PRODUCTION_OPERATIONS_AND_RELEA
 ## Governance
 
 Keep PR #9 unmerged until the user explicitly approves merge. Do not deploy, alter protected branches, enable auto-merge or expose credentials without explicit authorization. Preserve URI's requirements independently from ASTRA and Toonistaan.
+
+
+## Follow-on hardening after the baseline snapshot
+
+The baseline above describes the original implementation commit. Subsequent documentation and CI hardening were added on the same PR branch:
+
+- Commit `9b80e56bfda2563e080bae78936f37c7c327dd83` passed exact-head CI run [50609003011](https://github.com/bhupendarsingh785/uri-universal-research-intelligence-/actions/runs/50609003011): all five jobs succeeded, including the new full-history Gitleaks scan, Python 3.11/3.12/3.13, dependency audit/Bandit on Python 3.12, and PostgreSQL 16 integration.
+- The full-history secret scan completed successfully with a full Git checkout (`fetch-depth: 0`).
+- CI now uses immutable commit pins for actions/checkout v6, actions/setup-python v7 and gitleaks-action v3.
+- The workflow includes a weekly scheduled secret scan and manual dispatch.
+- A production operations/release-gates runbook was added. It explicitly distinguishes CI integration tests from real infrastructure acceptance.
+- The previous implementation inventory was marked as a historical snapshot; this document is the current status record.
+
+### Current governance finding
+
+A live GitHub read of the repository configuration found that the default `main` branch currently has branch protection disabled (`protected: false`), and the repository exposes no rulesets. This is a release-governance blocker: require pull requests, required CI checks, and review before merging production-bound changes. The current GitHub connection supports reading this configuration but does not expose a branch-protection/ruleset write operation, so no setting was changed.
+
+### Newest candidate commit
+
+The workflow pinning change is commit `48f2c0e2e6ad7ef84264c9511a7c89326dad0b12`. Its exact-head CI run [50609084314](https://github.com/bhupendarsingh785/uri-universal-research-intelligence-/actions/runs/50609084314) was still running when this addendum was written; do not treat it as passed until GitHub reports completion and every required job succeeds.

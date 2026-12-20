@@ -289,7 +289,7 @@ def test_evidence_revision_migration_backfills_existing_v1_records(tmp_path):
     record_id, _ = target.add(record())
     with target._connect() as db:
         db.execute("DROP TABLE evidence_versions")
-        db.execute("DELETE FROM schema_migrations WHERE version=2")
+        db.execute("DELETE FROM schema_migrations WHERE version >= 2")
     reopened = SQLiteEvidenceStore(target.database)
     versions = reopened.get_versions(record_id)
     assert len(versions) == 1

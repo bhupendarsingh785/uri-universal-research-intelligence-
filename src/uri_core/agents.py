@@ -140,6 +140,8 @@ class AgentRegistry:
                 raise ValueError(f"agent name already registered: {spec.name}")
             record = AgentRecord(agent_id=str(uuid4()), spec=spec, executor=executor)
             self._records[record.agent_id] = record
+            if self.store is not None:
+                self.store.save_agent(record.agent_id, spec, AgentState.READY.value)
             return record
 
     def get(self, agent_id: str) -> AgentRecord:
@@ -148,6 +150,17 @@ class AgentRegistry:
                 return self._records[agent_id]
             except KeyError as exc:
                 raise KeyError(f"unknown agent: {agent_id}") from exc
+
+    def bind_executor(self, agent_id: str, executor: Callable[[AgentTask], object]) -> AgentRecord:
+        if not callable(executor):
+            raise TypeError("executor must be callable")
+        with self._lock:
+            record = self.get(agent_id)
+            record.executor = executor
+            record.state = AgentState.READY
+            if self.store is not None:
+                self.store.update_state(agent_id, AgentState.READY.value)
+            return record
 
     def find_capable(self, capability: str) -> tuple[AgentRecord, ...]:
         key = capability.casefold()
@@ -163,6 +176,8 @@ class AgentRegistry:
             raise TypeError("state must be an AgentState")
         with self._lock:
             self.get(agent_id).state = state
+            if self.store is not None:
+                self.store.update_state(agent_id, state.value)
 
     def snapshot(self) -> tuple[tuple[str, str, str, int, int], ...]:
         with self._lock:

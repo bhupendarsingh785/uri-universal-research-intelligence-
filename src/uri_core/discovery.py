@@ -453,8 +453,8 @@ class OpenAlexProvider:
 class PubMedProvider:
     """Search PubMed through NCBI E-utilities; returns citation metadata only.
 
-    Requests are deliberately sequential. A shared cross-process rate scheduler
-    is still required before enabling this provider in multi-worker production.
+    Requests are deliberately sequential. Inject a shared rate_limiter for
+    cross-worker request pacing in multi-worker deployments.
     """
 
     name = "pubmed"

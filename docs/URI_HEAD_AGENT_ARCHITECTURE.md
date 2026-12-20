@@ -52,7 +52,7 @@ The planner and executor are injected interfaces. This slice does **not** includ
 ## Required next stages
 
 - Extend the current SQLite schema migration lifecycle with backups, restore drills, and multi-process concurrency tests.
-- Add concrete provider adapters/model routing, structured outputs, budgets, timeouts, cancellation and fallback. The provider-independent `StructuredPlanner` contract exists; no live model provider or credentials are bundled.
+- Add concrete provider adapters/model routing, budgets, timeouts, cancellation and fallback. The provider-independent `StructuredPlanner` and `StructuredAgentCreator` contracts exist; no live model provider or credentials are bundled.
 - Add bounded parallel scheduling, cancellation, durable run checkpoints, retries and idempotency; the initial dependency-aware sequential DAG execution is now implemented.
 - Add scoped, expiring credentials and universal source-policy/network gateway integration for tool handlers.
 - Add sandboxed code generation, static analysis, tests, fuzzing and reproducible builds.
@@ -95,3 +95,5 @@ The structured planner validates model output locally even if a provider claims 
 SQLite schema migration v2 adds append-only agent memory revisions with owner-agent scope, namespace/key, JSON value, provenance source, trust label, optional expiry, and tombstones. Recall is scoped to the requesting agent plus global records; one agent cannot read another agent's private memory. Untrusted records are excluded by default and can be inspected explicitly. Updates append a revision rather than overwriting history; forgetting appends a tombstone. Memory values are bounded to 64 KiB and must be finite JSON. This is a local persistence primitive, not encrypted multi-user memory or a complete URI-wide knowledge graph.
 
 The SQLite agent store also supports an atomic backup-to-file operation that runs `PRAGMA integrity_check` on the backup before publishing it, plus an integrity-check method. Automated scheduling, encryption-at-rest, off-site retention, restore drills and multi-node coordination remain deployment-level work.
+
+The model-driven creator can produce an extensible `AgentSpec`, but its model adapter must be configured by the deployment. It does not let model output register executable handlers or add tools that are absent from the trusted catalogue.

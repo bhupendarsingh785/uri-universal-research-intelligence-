@@ -2,7 +2,7 @@ name: URI Core CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "uri/**"]
   pull_request:
     branches: [main]
 

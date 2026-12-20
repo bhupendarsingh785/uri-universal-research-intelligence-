@@ -15,7 +15,7 @@ from uuid import uuid4
 class SQLiteAgentStore:
     """Versioned durable agent metadata store; executable code is never persisted."""
 
-    CURRENT_SCHEMA_VERSION = 3
+    CURRENT_SCHEMA_VERSION = 4
 
     def __init__(self, database: str | Path) -> None:
         requested = str(database)
@@ -130,6 +130,10 @@ class SQLiteAgentStore:
                     CREATE INDEX idx_agent_task_runs_state ON agent_task_runs(state, updated_at);
                     INSERT INTO agent_schema_migrations(version) VALUES (3);
                 """)
+                version = 3
+            if version < 4:
+                db.execute("ALTER TABLE agent_task_runs ADD COLUMN context_json TEXT NOT NULL DEFAULT '[]'")
+                db.execute("INSERT INTO agent_schema_migrations(version) VALUES (4)")
             db.commit()
 
     @staticmethod
@@ -349,6 +353,7 @@ class SQLiteAgentStore:
             "agent_id": row["agent_id"], "goal": row["goal"],
             "capability": row["capability"], "action_class": row["action_class"],
             "dependencies": tuple(json.loads(row["dependencies_json"])),
+            "context": tuple(tuple(pair) for pair in json.loads(row["context_json"])),
             "state": row["state"], "attempt_count": row["attempt_count"],
             "max_attempts": row["max_attempts"],
             "output": json.loads(row["output_json"]) if row["output_json"] is not None else None,
@@ -369,7 +374,7 @@ class SQLiteAgentStore:
 
     def create_task_run(self, *, run_id: str, goal: str, capability: str,
                         action_class: str, task_id: str | None = None,
-                        dependencies: tuple[str, ...] = (),
+                        dependencies: tuple[str, ...] = (), context: tuple[tuple[str, str], ...] = (),
                         agent_id: str | None = None, idempotency_key: str | None = None,
                         max_attempts: int = 1) -> dict[str, Any]:
         """Persist a pending task before execution; reuse only exact idempotent requests."""
@@ -386,7 +391,16 @@ class SQLiteAgentStore:
             raise ValueError("max_attempts must be an integer between 1 and 20")
         if not isinstance(dependencies, tuple) or any(not isinstance(x, str) or not x.strip() for x in dependencies):
             raise ValueError("dependencies must be a tuple of non-empty task IDs")
+        if not isinstance(context, tuple) or any(
+            not isinstance(pair, tuple) or len(pair) != 2
+            or not all(isinstance(part, str) for part in pair)
+            for pair in context
+        ):
+            raise ValueError("context must be a tuple of string key/value pairs")
+        if len({pair[0] for pair in context}) != len(context) or any(not pair[0] for pair in context):
+            raise ValueError("context keys must be non-empty and unique")
         deps = self._task_json(list(dict.fromkeys(dependencies)), "dependencies", 16000)
+        context_json = self._task_json(list(context), "context", 64000)
         task_run_id = str(uuid4())
         with self._connect() as db:
             if agent_id is not None and db.execute("SELECT 1 FROM agents WHERE agent_id=?", (agent_id,)).fetchone() is None:
@@ -397,15 +411,16 @@ class SQLiteAgentStore:
                     same = (old["run_id"] == run_id.strip() and old["goal"] == goal.strip()
                             and old["capability"] == capability.strip() and old["action_class"] == action_class.strip()
                             and old["dependencies_json"] == deps and old["agent_id"] == agent_id and old["task_id"] == task_id
-                            and old["max_attempts"] == max_attempts)
+                            and old["max_attempts"] == max_attempts
+                            and old["context_json"] == context_json)
                     if not same:
                         raise ValueError("idempotency_key was already used for a different task")
                     return self._task_run_dict(old)
             db.execute("""INSERT INTO agent_task_runs(task_run_id,run_id,task_id,idempotency_key,agent_id,
-                goal,capability,action_class,dependencies_json,state,max_attempts)
-                VALUES(?,?,?,?,?,?,?,?,?, 'pending',?)""",
+                goal,capability,action_class,dependencies_json,state,max_attempts,context_json)
+                VALUES(?,?,?,?,?,?,?,?,?, 'pending',?,?)""",
                 (task_run_id,run_id.strip(),task_id,idempotency_key,agent_id,goal.strip(),capability.strip(),
-                 action_class.strip(),deps,max_attempts))
+                 action_class.strip(),deps,max_attempts,context_json))
             db.execute("""INSERT INTO agent_events(event_type,agent_id,task_goal,details_json)
                 VALUES('task_run_created',?,?,?)""",
                 (agent_id,goal.strip(),json.dumps({"task_run_id":task_run_id,"run_id":run_id.strip()})))

@@ -442,8 +442,10 @@ pending; no test pass is claimed in this document until Actions completes.
 
 ## Addendum — scholarly metadata discovery
 
-Added provider-neutral scholarly discovery contracts and two API adapters:
-Crossref Works and arXiv Atom. They return candidate metadata (DOI/arXiv
+Added provider-neutral scholarly discovery contracts and three API adapters:
+Crossref Works, arXiv Atom, and Europe PMC REST. Europe PMC maps DOI/PMID/PMCID,
+authors, journal, publication date, abstract, and provider-reported access/license
+metadata when present. They return candidate metadata (DOI/arXiv
 identifier, title, author, publisher/date where available, abstract for arXiv,
 and license URL only when supplied by Crossref). Responses are bounded to 2 MB
 and provider requests use configurable timeouts. Provider failures are isolated

@@ -139,9 +139,9 @@ class AgentRegistry:
             if any(r.spec.name.casefold() == spec.name.casefold() for r in self._records.values()):
                 raise ValueError(f"agent name already registered: {spec.name}")
             record = AgentRecord(agent_id=str(uuid4()), spec=spec, executor=executor)
-            self._records[record.agent_id] = record
             if self.store is not None:
                 self.store.save_agent(record.agent_id, spec, AgentState.READY.value)
+            self._records[record.agent_id] = record
             return record
 
     def get(self, agent_id: str) -> AgentRecord:

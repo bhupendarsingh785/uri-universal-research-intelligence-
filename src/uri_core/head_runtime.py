@@ -52,6 +52,10 @@ def create_head_agent_runtime(
     planner = StructuredPlanner(model_client, max_tasks=max_tasks_per_run)
     creator = StructuredAgentCreator(model_client, factory, tools.names)
     health = HealthMonitor()
+    health.register(
+        "agent_store_integrity",
+        lambda: store.verify_integrity(),
+    )
     head = HeadAgent(
         registry=registry,
         factory=factory,

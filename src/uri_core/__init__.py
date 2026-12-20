@@ -25,6 +25,7 @@ from .sandbox import DockerSandboxRunner, SandboxConfig, SandboxResult, SandboxU
 from .health import HealthMonitor, HealthObservation, HealthReport, HealthResult, HealthStatus
 from .openai_adapter import ModelProviderError, OpenAIResponsesClient
 from .head_runtime import HeadAgentRuntime, create_head_agent_runtime
+from .synthesis import ClaimRegistry, ClaimType, EvidenceRelation, VerificationStatus
 
 __all__ = [
     "EvidenceRecord",
@@ -93,4 +94,8 @@ __all__ = [
     "OpenAIResponsesClient",
     "HeadAgentRuntime",
     "create_head_agent_runtime",
+    "ClaimRegistry",
+    "ClaimType",
+    "EvidenceRelation",
+    "VerificationStatus",
 ]

@@ -35,6 +35,14 @@ class DiscoveryProvider(Protocol):
         ...
 
 
+def _wait_for_rate_slot(rate_limiter, provider: str) -> None:
+    if rate_limiter is not None:
+        wait = getattr(rate_limiter, "wait", None)
+        if not callable(wait):
+            raise TypeError("rate_limiter must provide wait(provider)")
+        wait(provider)
+
+
 def _validate_query(query: str, limit: int) -> str:
     if not isinstance(query, str) or not query.strip():
         raise ValueError("query must be a non-empty string")
@@ -100,6 +108,7 @@ class CrossrefProvider:
         mailto: str,
         timeout: float = 10.0,
         opener: Callable = urllib.request.urlopen,
+        rate_limiter=None,
     ) -> None:
         if not isinstance(mailto, str) or "@" not in mailto or any(c.isspace() for c in mailto):
             raise ValueError("mailto must be a valid contact email")
@@ -107,6 +116,7 @@ class CrossrefProvider:
         self.mailto = mailto
         self.timeout = timeout
         self._opener = opener
+        self._rate_limiter = rate_limiter
 
     def search(self, query: str, limit: int = 10) -> tuple[DiscoveredSource, ...]:
         query = _validate_query(query, limit)
@@ -116,6 +126,7 @@ class CrossrefProvider:
             "select": "DOI,title,author,publisher,published,created,URL,license,type",
             "mailto": self.mailto,
         })
+        _wait_for_rate_slot(self._rate_limiter, self.name)
         payload = _request_json(
             "https://api.crossref.org/works?" + params, self.timeout, self._opener
         )
@@ -174,10 +185,12 @@ class ArxivProvider:
         self,
         timeout: float = 10.0,
         opener: Callable = urllib.request.urlopen,
+        rate_limiter=None,
     ) -> None:
         _validate_timeout(timeout)
         self.timeout = timeout
         self._opener = opener
+        self._rate_limiter = rate_limiter
 
     def search(self, query: str, limit: int = 10) -> tuple[DiscoveredSource, ...]:
         query = _validate_query(query, limit)
@@ -192,6 +205,7 @@ class ArxivProvider:
             "https://export.arxiv.org/api/query?" + params,
             headers={"Accept": "application/atom+xml", "User-Agent": "URI-Research/0.2"},
         )
+        _wait_for_rate_slot(self._rate_limiter, self.name)
         with self._opener(request, timeout=self.timeout) as response:
             raw = _read_bounded(response, "arXiv")
         root = ET.fromstring(raw)
@@ -243,10 +257,12 @@ class EuropePMCProvider:
         self,
         timeout: float = 10.0,
         opener: Callable = urllib.request.urlopen,
+        rate_limiter=None,
     ) -> None:
         _validate_timeout(timeout)
         self.timeout = timeout
         self._opener = opener
+        self._rate_limiter = rate_limiter
 
     def search(self, query: str, limit: int = 10) -> tuple[DiscoveredSource, ...]:
         query = _validate_query(query, limit)
@@ -256,6 +272,7 @@ class EuropePMCProvider:
             "pageSize": limit,
             "resultType": "core",
         })
+        _wait_for_rate_slot(self._rate_limiter, self.name)
         payload = _request_json(
             "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + params,
             self.timeout,
@@ -332,6 +349,7 @@ class OpenAlexProvider:
         api_key: str | None = None,
         timeout: float = 10.0,
         opener: Callable = urllib.request.urlopen,
+        rate_limiter=None,
     ) -> None:
         _validate_timeout(timeout)
         if mailto is not None and (
@@ -348,6 +366,7 @@ class OpenAlexProvider:
         self.api_key = api_key
         self.timeout = timeout
         self._opener = opener
+        self._rate_limiter = rate_limiter
 
     def search(self, query: str, limit: int = 10) -> tuple[DiscoveredSource, ...]:
         query = _validate_query(query, limit)
@@ -361,6 +380,7 @@ class OpenAlexProvider:
         if self.api_key:
             headers["Authorization"] = "Bearer " + self.api_key
         request = urllib.request.Request(url, headers=headers)
+        _wait_for_rate_slot(self._rate_limiter, self.name)
         with self._opener(request, timeout=self.timeout) as response:
             raw = _read_bounded(response, "OpenAlex")
             rate_headers = {
@@ -447,6 +467,7 @@ class PubMedProvider:
         api_key: str | None = None,
         timeout: float = 10.0,
         opener: Callable = urllib.request.urlopen,
+        rate_limiter=None,
     ) -> None:
         _validate_timeout(timeout)
         if not isinstance(email, str) or "@" not in email or any(c.isspace() for c in email):
@@ -463,6 +484,7 @@ class PubMedProvider:
         self.api_key = api_key
         self.timeout = timeout
         self._opener = opener
+        self._rate_limiter = rate_limiter
 
     def _request(self, endpoint: str, params: dict[str, str], accept: str) -> bytes:
         values = dict(params)
@@ -474,6 +496,7 @@ class PubMedProvider:
             url + "?" + urllib.parse.urlencode(values),
             headers={"Accept": accept, "User-Agent": "URI-Research/0.4"},
         )
+        _wait_for_rate_slot(self._rate_limiter, self.name)
         with self._opener(request, timeout=self.timeout) as response:
             return _read_bounded(response, "PubMed E-utilities")
 

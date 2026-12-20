@@ -88,7 +88,7 @@ def test_schema_migration_baseline_is_recorded_once(tmp_path):
         versions = [row["version"] for row in db.execute(
             "SELECT version FROM schema_migrations ORDER BY version"
         )]
-    assert versions == [1, 2]
+    assert versions == [1, 2, 3]
     # Reopening must be idempotent and must not create duplicate migration rows.
     reopened = SQLiteEvidenceStore(target.database)
     with reopened._connect() as db:

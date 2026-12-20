@@ -13,16 +13,27 @@ class SQLiteAgentStore:
     CURRENT_SCHEMA_VERSION = 1
 
     def __init__(self, database: str | Path) -> None:
-        self.database = str(database)
-        if self.database != ":memory:":
+        requested = str(database)
+        self._memory = requested == ":memory:"
+        self.database = (
+            f"file:uri-agents-{uuid4().hex}?mode=memory&cache=shared"
+            if self._memory else requested
+        )
+        self._anchor = sqlite3.connect(self.database, uri=True) if self._memory else None
+        if not self._memory:
             Path(self.database).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
-    def _connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.database, timeout=10)
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        db = sqlite3.connect(self.database, uri=self._memory, timeout=10)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
-        return db
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     def _initialize(self) -> None:
         with self._connect() as db:

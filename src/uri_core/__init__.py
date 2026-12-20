@@ -7,7 +7,11 @@ from .acquisition import AcquisitionResult, AcquisitionStatus, SourcePolicy, Tex
 from .research_plan import ResearchPlan, ResearchTopic
 from .research import MultiTopicResearchRunner, TopicSourceResult
 from .plan_runner import ResearchPlanRunner
-from .discovery import DiscoveredSource, CrossrefProvider, ArxivProvider, EuropePMCProvider, SourceDiscovery
+from .discovery import (
+    DiscoveredSource, CrossrefProvider, ArxivProvider, EuropePMCProvider,
+    OpenAlexProvider, SourceDiscovery,
+)
+from .source_policy import SourceAction, ReviewDecision, SourcePolicyRecord, SourcePolicyRegistry
 
 __all__ = [
     "EvidenceRecord",
@@ -28,5 +32,10 @@ __all__ = [
     "CrossrefProvider",
     "ArxivProvider",
     "EuropePMCProvider",
+    "OpenAlexProvider",
     "SourceDiscovery",
+    "SourceAction",
+    "ReviewDecision",
+    "SourcePolicyRecord",
+    "SourcePolicyRegistry",
 ]

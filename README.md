@@ -29,6 +29,10 @@ For each meaningful change: define acceptance criteria, implement one complete v
 
 A passing test suite is evidence, not proof that a system has zero defects. URI will report verified scope and known limitations honestly.
 
+## Master execution and verification control plan
+
+The active stage-by-stage execution baseline, research rules, exit gates, security controls, and verification checklist are maintained in [`docs/URI_MASTER_EXECUTION_CONTROL_PLAN.md`](docs/URI_MASTER_EXECUTION_CONTROL_PLAN.md). This is a control plan, not a claim that the planned stages are implemented.
+
 ## Master architecture and execution map
 
 The complete target architecture, dependency map, research lifecycle, connector catalogue, data model, threat model, testing strategy, phased delivery gates, and risk register are maintained in [`docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md`](docs/URI_MASTER_ARCHITECTURE_AND_EXECUTION_ROADMAP.md). This is a target-state plan; it does not imply that every listed subsystem is implemented.

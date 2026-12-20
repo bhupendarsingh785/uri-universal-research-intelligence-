@@ -15,6 +15,7 @@ from .discovery import (
 )
 from .source_policy import SourceAction, ReviewDecision, SourcePolicyRecord, SourcePolicyRegistry
 from .rate_limit import SQLiteRateLimiter
+from .discovery_gateway import DiscoveryGateway, create_policy_enforced_discovery
 
 __all__ = [
     "EvidenceRecord",
@@ -50,4 +51,6 @@ __all__ = [
     "SourcePolicyRecord",
     "SourcePolicyRegistry",
     "SQLiteRateLimiter",
+    "DiscoveryGateway",
+    "create_policy_enforced_discovery",
 ]

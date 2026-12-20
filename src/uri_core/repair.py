@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import re
 from typing import Any, Callable, Sequence
 from uuid import uuid4
 from .sandbox import DockerSandboxRunner, SandboxResult
@@ -44,14 +45,17 @@ class SelfRepairPipeline:
             if path.is_file():
                 total+=path.stat().st_size
                 if total>self.max_workspace_bytes: raise ValueError("repair workspace exceeds configured size")
-                digest=hashlib.sha256(path.read_bytes()).hexdigest()
-                manifest[path.relative_to(workspace).as_posix()]=digest
+                hasher=hashlib.sha256()
+                with path.open("rb") as stream:
+                    for chunk in iter(lambda:stream.read(1024*1024),b""):
+                        hasher.update(chunk)
+                manifest[path.relative_to(workspace).as_posix()]=hasher.hexdigest()
         return manifest
 
     def run(self,*,candidate_id:str,base_workspace:str|Path,candidate_workspace:str|Path,
             checkpoint_root:str|Path,commands:Sequence[Sequence[str]])->RepairResult:
-        if not isinstance(candidate_id,str) or not candidate_id.strip() or len(candidate_id)>200:
-            raise ValueError("candidate_id must be non-empty and at most 200 characters")
+        if not isinstance(candidate_id,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}",candidate_id):
+            raise ValueError("candidate_id must use 1-200 safe filename characters")
         if not isinstance(commands,(list,tuple)) or not commands or len(commands)>20:
             raise ValueError("commands must contain between 1 and 20 test commands")
         normalized=[]
@@ -100,6 +104,7 @@ class SelfRepairPipeline:
                 return RepairResult(candidate_id,"approval_denied",str(checkpoint),None,
                                     tuple(test_results),"explicit promotion approval was not granted")
             sandbox_artifact=str(current.workspace)
+            artifact=None
             try:
                 promoted=self.promote(candidate_id,sandbox_artifact,str(checkpoint))
                 artifact=str(promoted) if isinstance(promoted,(str,Path)) else None

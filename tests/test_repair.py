@@ -77,3 +77,9 @@ def test_workspace_symlinks_and_invalid_commands_are_rejected(tmp_path):
     with pytest.raises(ValueError,match="symlinks"):
         pipeline(fake).run(candidate_id="symlink",base_workspace=base,candidate_workspace=candidate,
             checkpoint_root=tmp_path/"cp",commands=(("pytest",),))
+
+def test_candidate_id_cannot_escape_checkpoint_root(tmp_path):
+    base,candidate=workspaces(tmp_path)
+    with pytest.raises(ValueError,match="safe filename"):
+        pipeline(FakeSandbox()).run(candidate_id="../escape",base_workspace=base,
+            candidate_workspace=candidate,checkpoint_root=tmp_path/"cp",commands=(("pytest",),))

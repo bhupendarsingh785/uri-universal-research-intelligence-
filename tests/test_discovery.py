@@ -5,7 +5,10 @@ from io import BytesIO
 
 import pytest
 
-from uri_core.discovery import ArxivProvider, CrossrefProvider, EuropePMCProvider, OpenAlexProvider, SourceDiscovery
+from uri_core.discovery import (
+    ArxivProvider, CrossrefProvider, EuropePMCProvider, OpenAlexProvider,
+    PubMedProvider, SourceDiscovery,
+)
 
 
 class FakeResponse:

@@ -63,3 +63,28 @@ def test_head_agent_persists_approval_denial_without_execution(tmp_path):
     row = store.list_task_runs()[0]
     assert row["state"] == "blocked"
     assert row["error"] == "explicit approval was not granted"
+
+
+def test_running_agent_observes_persisted_cancellation_cooperatively(tmp_path):
+    store = SQLiteAgentStore(tmp_path / "cancel.sqlite")
+    registry = AgentRegistry(store)
+
+    def executor(task):
+        assert task.cancellation_token is not None
+        store.request_task_cancellation(task.cancellation_token.task_run_id)
+        task.cancellation_token.raise_if_cancelled()
+
+    factory = AgentFactory(registry, lambda spec: executor)
+    head = HeadAgent(
+        registry=registry, factory=factory,
+        planner=lambda goal: [AgentTask(goal, "cooperative", task_id="cooperative-1")],
+    )
+    agent = head.create_specialist(AgentSpec("Cooperative", "Cooperative worker", ("cooperative",)))
+    result = head.execute("Long running operation")[0]
+    persisted = store.get_task_run(result.task_run_id)
+    assert result.success is False
+    assert result.error == "task cancelled"
+    assert persisted["state"] == "cancelled"
+    assert persisted["cancellation_requested"] is True
+    assert registry.get(agent.agent_id).failed_tasks == 0
+    assert registry.get(agent.agent_id).state.value == "ready"

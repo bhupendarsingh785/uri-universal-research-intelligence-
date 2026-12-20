@@ -57,13 +57,17 @@ class SQLiteRateLimiter:
     def _initialize(self) -> None:
         if self.database != ":memory:":
             Path(self.database).parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS provider_rate_slots (
                     provider TEXT PRIMARY KEY,
                     next_allowed_at REAL NOT NULL
                 )
             """)
+            connection.commit()
+        finally:
+            connection.close()
 
     def wait(self, provider: str) -> None:
         """Wait until this caller's atomically reserved provider slot."""
@@ -71,7 +75,8 @@ class SQLiteRateLimiter:
             raise ValueError("provider has no configured rate interval")
         now = float(self._clock())
         interval = self.intervals[provider]
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT next_allowed_at FROM provider_rate_slots WHERE provider = ?",
@@ -85,6 +90,8 @@ class SQLiteRateLimiter:
                 (provider, slot + interval),
             )
             connection.commit()
+        finally:
+            connection.close()
         delay = slot - now
         if delay > 0:
             self._sleep(delay)

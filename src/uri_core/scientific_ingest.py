@@ -35,6 +35,8 @@ class IngestionLimits:
     max_input_bytes: int = 20_000_000
     max_text_chars: int = 5_000_000
     max_records: int = 100_000
+    max_columns: int = 2_000
+    max_field_chars: int = 1_000_000
     max_json_depth: int = 64
     max_xml_nodes: int = 250_000
     max_xml_depth: int = 128
@@ -46,7 +48,7 @@ class IngestionLimits:
 
     def __post_init__(self) -> None:
         for name in (
-            "max_input_bytes", "max_text_chars", "max_records", "max_json_depth",
+            "max_input_bytes", "max_text_chars", "max_records", "max_columns", "max_field_chars", "max_json_depth",
             "max_xml_nodes", "max_xml_depth", "max_archive_entries",
             "max_archive_total_uncompressed", "max_archive_member_bytes", "max_pdf_pages",
         ):
@@ -147,6 +149,18 @@ class ScientificIngestor:
 
     @staticmethod
     def _provenance(source_url, source_id, license_claim, permission_policy_id):
+        if source_url is not None:
+            from urllib.parse import urlsplit
+            if not isinstance(source_url, str):
+                raise _Rejected("source_url must be an HTTPS URL or None")
+            parsed = urlsplit(source_url)
+            if (parsed.scheme != "https" or not parsed.hostname
+                    or parsed.username is not None or parsed.password is not None):
+                raise _Rejected("source_url must be an absolute HTTPS URL without credentials")
+        for name, value in (("source_id", source_id), ("license_claim", license_claim),
+                            ("permission_policy_id", permission_policy_id)):
+            if value is not None and (not isinstance(value, str) or len(value) > 2048):
+                raise _Rejected(f"{name} must be a string of at most 2048 characters")
         return {
             "source_url": source_url, "source_id": source_id,
             "license_claim": license_claim, "permission_policy_id": permission_policy_id,
@@ -171,6 +185,8 @@ class ScientificIngestor:
         reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
         if not reader.fieldnames or any(not name for name in reader.fieldnames):
             raise _Rejected("header row is missing or contains empty names")
+        if len(reader.fieldnames) > self.limits.max_columns:
+            raise _TooLarge("column count exceeds configured limit")
         if len(set(reader.fieldnames)) != len(reader.fieldnames):
             raise _Rejected("duplicate column names are ambiguous")
         rows = []
@@ -179,6 +195,9 @@ class ScientificIngestor:
                 raise _TooLarge("record count exceeds configured limit")
             if None in row:
                 raise _Rejected("row contains more fields than the header")
+            if any(value is not None and len(value) > self.limits.max_field_chars
+                   for value in row.values()):
+                raise _TooLarge("field length exceeds configured limit")
             rows.append(dict(row))
         return tuple(rows)
 

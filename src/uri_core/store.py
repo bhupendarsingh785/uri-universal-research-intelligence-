@@ -324,6 +324,7 @@ class SQLiteEvidenceStore:
         with self._connect() as db:
             if evidence is not None:
                 evidence_id, evidence_inserted = self._insert_evidence(db, evidence)
+                self._append_evidence_version(db, evidence_id, evidence)
             cursor = db.execute(
                 """INSERT INTO research_attempts (
                     topic, source_url, status, http_status, content_type,

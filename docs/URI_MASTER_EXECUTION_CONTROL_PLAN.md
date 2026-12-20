@@ -345,3 +345,18 @@ This update records additional checks against the current `main` branch and the 
 - Publish the Stage 0 audit matrix and risk register before starting broad code changes.
 
 **Classification:** confirmed documentation defects and control/coverage gaps are recorded above. Other §12 items remain unconfirmed audit leads. Stage 0 remains **In progress**.
+
+
+## Additive workstream — Language & Technology Creation Workbench
+
+The user-confirmed creation requirement is expanded in `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md` and `docs/MASTER_REQUIREMENTS.md` §3.2 (REQ-LANG-001..014). This is a target specification, not implementation evidence.
+
+Dependency order:
+1. Finish Stage 0 traceability and core security/data contracts.
+2. Establish artifact workspace, provenance, approval, sandbox and reproducible-build contracts.
+3. Implement the minimum original DSL vertical slice (spec → lexer/parser → AST → semantic validation → interpreter/VM → diagnostics → tests/docs).
+4. Add self-adversarial validation (negative/boundary/property/fuzz/differential/regression), defect quarantine and repair evidence.
+5. Add LLVM/MLIR/WebAssembly/native backends only when workload research justifies them; measure build complexity, portability, licensing and resource cost.
+6. Expand into general-purpose and domain-specific languages only after the first vertical slice passes all gates.
+
+Exit gate: no language is called complete without an executable implementation, explicit semantics, negative and regression coverage, sandbox verification, reproducible build/run instructions, release level, and exact CI evidence. Never let an agent weaken tests or mutate protected branches without approval.

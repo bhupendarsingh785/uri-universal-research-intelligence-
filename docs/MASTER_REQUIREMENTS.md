@@ -229,3 +229,13 @@ See `docs/URI_LANGUAGE_AND_TECHNOLOGY_CREATION_WORKBENCH.md` for REQ-LANG-001..0
 - **REQ-SEMANTIC-003 — Constrained verdicts:** A semantic judge MUST return a bounded verdict and only reference supplied evidence-link IDs. Unknown IDs, malformed outputs and untrusted quote instructions MUST fail closed.
 - **REQ-SEMANTIC-004 — Human review boundary:** A model-generated entailment/support verdict MUST NOT by itself mark a scientific claim VERIFIED or REJECTED. Persist it as NEEDS_REVIEW until independent review and contradiction checks are complete.
 - **REQ-SEMANTIC-005 — Uncertainty and conflict:** Insufficient evidence, contradictory citations, low source diversity and unsupported claims MUST remain explicit; no synthetic confidence score may substitute for evidence.
+
+
+## 21. Governed self-repair and release acceptance (P0)
+
+- **REQ-REPAIR-001 — Reproducible checkpoint:** Every repair candidate MUST create a verified checkpoint and file manifest before validation or promotion.
+- **REQ-REPAIR-002 — Isolated validation:** Generated changes MUST be tested in a digest-pinned, resource-limited, network-restricted sandbox. Host execution fallback is forbidden.
+- **REQ-REPAIR-003 — Explicit approval:** Promotion MUST require explicit approval after validation; model confidence or test success alone is not approval.
+- **REQ-REPAIR-004 — Rollback contract:** Promotion failure MUST invoke a defined rollback/reconciliation path or report rollback unavailable/failed. Never claim rollback success without callback success.
+- **REQ-REPAIR-005 — No autonomous protected writes:** URI MUST NOT auto-merge, push to protected branches, or deploy production from generated code without explicit operator authorization.
+- **REQ-REPAIR-006 — Production acceptance:** Release eligibility MUST require health, backup/restore, database integrity, worker fencing, configured model route, live model probe, sandbox probe and target-environment checks. Skipped checks MUST prevent release eligibility.

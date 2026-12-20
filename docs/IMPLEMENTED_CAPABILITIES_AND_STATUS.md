@@ -590,3 +590,11 @@ Exact-head CI verification is pending for this addendum.
 - Model routing circuit state is in-memory. Additional provider adapters, live provider contract tests, cost/token budgets, latency-aware routing, multi-process circuit state and privacy/regional compliance tests remain open.
 - Semantic evaluator is an injected judge adapter; no model training or scientific truth certification is claimed. Human review and source-independence checks remain mandatory.
 - Exact-head CI for these additions is pending.
+
+
+## Addendum — governed repair and production acceptance (2026-12-20)
+
+- Added SelfRepairPipeline: checkpoint copy plus SHA-256 manifest, symlink/path validation, bounded workspace size, sequential digest-pinned sandbox commands, explicit approval callback, promotion callback, rollback callback, and explicit rollback-unavailable/failed states. Original workspace is not mutated.
+- Added ProductionAcceptance: runtime health, agent database integrity, backup/restore, isolated worker lease/heartbeat/fencing smoke test on restored copy, evidence database integrity, model route configuration, and required live-model/sandbox probes. Missing probes are skipped and make release_eligible false.
+- CI now includes compileall, pip consistency, Ruff correctness checks and pip-audit dependency scanning. Exact-head verification pending.
+- This is a gated candidate pipeline and preflight report, not an autonomous deployer. Protected branch merge, target cloud provisioning, real production rollback, multi-host fault injection, load/performance, penetration testing and infrastructure-specific acceptance remain open.

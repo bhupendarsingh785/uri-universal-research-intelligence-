@@ -33,6 +33,7 @@ from .worker_queue import LeaseLost, PersistentWorker, SQLiteWorkerQueue, Worker
 from .model_router import ModelRoute, ModelRouter, ModelRoutingError
 from .semantic_verifier import SemanticAssessment, SemanticClaimVerifier
 from .repair import RepairResult, SelfRepairPipeline
+from .acceptance import AcceptanceCheck, AcceptanceReport, ProductionAcceptance
 
 __all__ = [
     "EvidenceRecord", "EvidenceStatus", "EvidenceRegistry",
@@ -61,4 +62,5 @@ __all__ = [
     "ModelRoute", "ModelRouter", "ModelRoutingError",
     "SemanticAssessment", "SemanticClaimVerifier",
     "RepairResult", "SelfRepairPipeline",
+    "AcceptanceCheck", "AcceptanceReport", "ProductionAcceptance",
 ]

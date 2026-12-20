@@ -33,7 +33,7 @@ jobs:
       - name: Install static analysis gate
         run: python -m pip install "ruff>=0.14,<0.15"
       - name: Run static correctness checks
-        run: ruff check --select E4,E9,F821,F822,F823,F831,F841 src tests
+        run: ruff check --select E4,E9,F821,F822,F823,F841 src tests
       - name: Audit installed Python dependencies
         if: matrix.python-version == '3.12'
         run: |

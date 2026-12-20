@@ -1,3 +1,7 @@
+> **Historical audit snapshot (2026-12-20):** This audit records an earlier repository/PR state and should not be used as the latest capability or CI inventory. For current exact-head status and requirement mapping, see [URI_CURRENT_VERIFICATION_STATUS_2026-12-20.md](URI_CURRENT_VERIFICATION_STATUS_2026-12-20.md) and [URI_CURRENT_REQUIREMENT_TRACEABILITY_2026-12-20.md](URI_CURRENT_REQUIREMENT_TRACEABILITY_2026-12-20.md). Original findings and history are retained below.
+
+---
+
 # URI PR #9 — Independent Repository Audit (2026-12-20)
 
 **Audited ref:** `uri/head-agent-orchestration-v1`  

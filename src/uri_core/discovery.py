@@ -6,7 +6,6 @@ license permissions, or treat metadata as verified scientific evidence.
 from __future__ import annotations
 
 import json
-import re
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -223,7 +222,7 @@ class SourceDiscovery:
             raise ValueError("provider names must be unique")
         self.providers = tuple(providers)
 
-    def search(self, query: str, limit_per_provider: int = 10) -> dict[str, tuple[DiscoveredSource, ...]]:
+    def search(self, query: str, limit_per_provider: int = 10) -> dict[str, tuple[DiscoveredSource, ...] | str]:
         query = _validate_query(query, limit_per_provider)
         results = {}
         for provider in self.providers:
@@ -232,5 +231,5 @@ class SourceDiscovery:
             except Exception as exc:
                 # Keep provider failures isolated and visible without exposing response bodies.
                 results[provider.name] = ()
-                results[provider.name + "_error"] = (str(type(exc).__name__),)
+                results[provider.name + "_error"] = type(exc).__name__
         return results

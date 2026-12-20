@@ -91,7 +91,11 @@ class ToolRegistry:
             self.agents.audit("tool_input_rejected", agent_id, tool_name)
             raise ValueError("tool input failed validation")
         self.agents.audit("tool_invocation_started", agent_id, tool_name)
-        result = definition.handler(*args, **kwargs)
+        try:
+            result = definition.handler(*args, **kwargs)
+        except Exception:
+            self.agents.audit("tool_invocation_failed", agent_id, tool_name)
+            raise
         if definition.output_validator is not None and not definition.output_validator(result):
             self.agents.audit("tool_output_rejected", agent_id, tool_name)
             raise ValueError("tool output failed validation")

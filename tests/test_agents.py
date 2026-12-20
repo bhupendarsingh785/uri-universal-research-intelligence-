@@ -133,9 +133,12 @@ def test_head_agent_rejects_cyclic_or_missing_dependencies():
 def test_failed_dependency_prevents_dependent_agent_execution():
     registry = AgentRegistry()
     calls = []
-    factory = AgentFactory(registry, lambda spec: lambda task: (
-        calls.append(task.task_id) or task.task_id != "first"
-    ))
+    def execute(task):
+        calls.append(task.task_id)
+        if task.task_id == "first":
+            raise RuntimeError("intentional first-task failure")
+        return task.task_id
+    factory = AgentFactory(registry, lambda spec: execute)
     head = HeadAgent(
         registry=registry, factory=factory,
         planner=lambda goal: [

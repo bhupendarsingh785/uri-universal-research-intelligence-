@@ -368,7 +368,8 @@ class SQLiteAgentStore:
         return encoded
 
     def create_task_run(self, *, run_id: str, goal: str, capability: str,
-                        action_class: str, dependencies: tuple[str, ...] = (),
+                        action_class: str, task_id: str | None = None,
+                        dependencies: tuple[str, ...] = (),
                         agent_id: str | None = None, idempotency_key: str | None = None,
                         max_attempts: int = 1) -> dict[str, Any]:
         """Persist a pending task before execution; reuse only exact idempotent requests."""
@@ -376,6 +377,8 @@ class SQLiteAgentStore:
                                      ("capability", capability, 300), ("action_class", action_class, 80)):
             if not isinstance(value, str) or not value.strip() or len(value) > maximum:
                 raise ValueError(f"{name} must be a non-empty string of at most {maximum} characters")
+        if task_id is not None and (not isinstance(task_id, str) or not task_id.strip() or len(task_id) > 200):
+            raise ValueError("task_id must be a non-empty string of at most 200 characters or None")
         if idempotency_key is not None and (not isinstance(idempotency_key, str)
                 or not idempotency_key.strip() or len(idempotency_key) > 200):
             raise ValueError("idempotency_key must be a non-empty string of at most 200 characters or None")
@@ -393,14 +396,14 @@ class SQLiteAgentStore:
                 if old is not None:
                     same = (old["run_id"] == run_id.strip() and old["goal"] == goal.strip()
                             and old["capability"] == capability.strip() and old["action_class"] == action_class.strip()
-                            and old["dependencies_json"] == deps and old["agent_id"] == agent_id)
+                            and old["dependencies_json"] == deps and old["agent_id"] == agent_id and old["task_id"] == task_id)
                     if not same:
                         raise ValueError("idempotency_key was already used for a different task")
                     return self._task_run_dict(old)
-            db.execute("""INSERT INTO agent_task_runs(task_run_id,run_id,idempotency_key,agent_id,
+            db.execute("""INSERT INTO agent_task_runs(task_run_id,run_id,task_id,idempotency_key,agent_id,
                 goal,capability,action_class,dependencies_json,state,max_attempts)
-                VALUES(?,?,?,?,?,?,?,?, 'pending',?)""",
-                (task_run_id,run_id.strip(),idempotency_key,agent_id,goal.strip(),capability.strip(),
+                VALUES(?,?,?,?,?,?,?,?,?, 'pending',?)""",
+                (task_run_id,run_id.strip(),task_id,idempotency_key,agent_id,goal.strip(),capability.strip(),
                  action_class.strip(),deps,max_attempts))
             db.execute("""INSERT INTO agent_events(event_type,agent_id,task_goal,details_json)
                 VALUES('task_run_created',?,?,?)""",
@@ -439,7 +442,7 @@ class SQLiteAgentStore:
     def transition_task_run(self, task_run_id: str, *, state: str, expected_state: str,
                             agent_id: str | None = None, output: Any = None,
                             error: str | None = None) -> dict[str, Any]:
-        transitions = {"pending":{"running","blocked","cancelled"},
+        transitions = {"pending":{"running","failed","blocked","cancelled"},
             "running":{"succeeded","failed","cancelled","interrupted"},
             "interrupted":{"pending","cancelled"},"failed":{"pending","cancelled"},
             "blocked":{"pending","cancelled"},"succeeded":set(),"cancelled":set()}

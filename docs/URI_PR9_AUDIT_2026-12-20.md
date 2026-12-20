@@ -83,4 +83,4 @@ The initial audit identified the missing durable task ledger and HeadAgent integ
 
 **Exact-head verification:** GitHub Actions run 50603092247 on commit `3774e851cc09b1634cad8357500b9dc46449e19d` passed 305/305 tests on Python 3.11, 3.12 and 3.13. The run includes the task-store migration and HeadAgent lifecycle tests.
 
-**Still open in the task-engine phase:** cooperative cancellation token propagation, persistent run-level summaries, restartable DAG scheduler, parallel workers, worker leases/heartbeats/fencing, durable executor input/output checkpoints, and automatic retry policy. Store primitives and HeadAgent wiring are not a claim of full distributed orchestration.
+**Still open in the task-engine phase:** persistent run-level summaries, restartable DAG scheduler, parallel workers, worker leases/heartbeats/fencing, durable executor input/output checkpoints, and automatic retry policy. Store primitives and HeadAgent wiring are not a claim of full distributed orchestration.

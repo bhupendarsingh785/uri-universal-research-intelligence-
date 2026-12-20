@@ -320,3 +320,16 @@ def test_openalex_validates_credentials_and_uses_bounded_timeout():
         OpenAlexProvider(api_key="bad token")
     with pytest.raises(ValueError, match="mailto"):
         OpenAlexProvider(mailto="not-an-email")
+
+
+def test_openalex_and_source_policy_are_exported_as_public_core_apis():
+    from uri_core import (
+        OpenAlexProvider as PublicOpenAlexProvider,
+        SourceAction,
+        SourcePolicyRecord,
+        SourcePolicyRegistry,
+    )
+    assert PublicOpenAlexProvider is OpenAlexProvider
+    assert SourceAction.METADATA.value == "metadata"
+    assert SourcePolicyRecord.__name__ == "SourcePolicyRecord"
+    assert SourcePolicyRegistry.__name__ == "SourcePolicyRegistry"
